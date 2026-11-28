@@ -140,7 +140,7 @@ getNumber(FILE * input, FILE * output)
 	/*
 	 * cleanup and report success
 	 */
-	free(line);
+	aligned_free(line);
 	return number;
 }
 
@@ -211,7 +211,7 @@ getDouble(FILE * input, FILE * output)
 	/*
 	 * cleanup and report success
 	 */
-	free(line);
+	aligned_free(line);
 	return number;
 }
 
@@ -449,7 +449,7 @@ filePathName(char *head, char *tail)
 	 * Allocate full path including subdir
 	 */
 	len = strlen(head) + 1 + strlen(tail) + 1;
-	fullpath = malloc(len + 1);	// +1 for later paranoia
+	fullpath = aligned_malloc(len + 1);	// +1 for later paranoia
 	if (fullpath == NULL) {
 		errp(214, __func__, "cannot malloc of %ld elements of %ld bytes each for fullpath", len + 1,
 		     sizeof(fullpath[0]));
@@ -520,7 +520,7 @@ data_filename_format(int partitionCount)
 	/*
 	 * Allocate the format
 	 */
-	buf = malloc((size_t) len + 1);	// + 1 for paranoia
+	buf = aligned_malloc((size_t) len + 1);	// + 1 for paranoia
 	if (buf == NULL) {
 		errp(215, __func__, "cannot malloc of %ld elements of %ld bytes each for data%%0*d.txt", len + 1,
 		     sizeof(buf[0]));
@@ -597,7 +597,7 @@ makePath(char *dir)
 	 * Copy dir into tmp converting multiple /'s into a single /
 	 */
 	len = strlen(dir); // Allocate max possible storage for tmp
-	tmp = malloc(len + 1);	// +1 for paranoia below
+	tmp = aligned_malloc(len + 1);	// +1 for paranoia below
 	if (tmp == NULL) {
 		errp(216, __func__, "unable to allocate a string of length %lu", len + 1);
 	}
@@ -621,7 +621,7 @@ makePath(char *dir)
 	if (len == 0 || (tmp[0] == '/' && len == 1)) {
 
 		// Path was empty or just /'s, nothing to do
-		free(tmp);
+		aligned_free(tmp);
 		dbg(DBG_VHIGH, "empty path or just /, nothing to do");
 		return;
 	}
@@ -655,7 +655,7 @@ makePath(char *dir)
 				} else {
 					dbg(DBG_VHIGH, "sub-path exists but not directory: %s", tmp);
 					dbg(DBG_VHIGH, "cannot create path: %s", dir);
-					free(tmp);
+					aligned_free(tmp);
 					return;
 				}
 			}
@@ -683,7 +683,7 @@ makePath(char *dir)
 	}
 	dbg(DBG_VVHIGH, "just created final %s", tmp);
 	dbg(DBG_VHIGH, "directory now exists and is writable: %s", dir);
-	free(tmp);
+	aligned_free(tmp);
 	return;
 }
 
@@ -937,7 +937,7 @@ generatorOptions(struct state *state)
 			if (checkReadPermissions(src) != true) {
 				printf("\nfile: %s does not exist or is not readable, try again\n\n", src);
 				fflush(stdout);
-				free(src);
+				aligned_free(src);
 				continue;
 			}
 
@@ -951,7 +951,7 @@ generatorOptions(struct state *state)
 			printf("\nunable to open %s of reading, try again\n\n", state->randomDataPath);
 			fflush(stdout);
 			if (state->randomDataArg == false) {
-				free(state->randomDataPath);
+				aligned_free(state->randomDataPath);
 				state->randomDataPath = NULL;
 				filename_success = false;
 			}
@@ -998,7 +998,7 @@ generatorOptions(struct state *state)
 					break;
 				}
 			} while (format_success != true);
-			free(line);
+			aligned_free(line);
 		}
 
 	} while (filename_success == false);
@@ -2026,7 +2026,7 @@ void write_p_val_to_file(struct state *state)
 	 */
 	asprintf(&filename, "sts.%04ld.%ld.%ld.work", state->jobnum, state->tp.numOfBitStreams, state->tp.n);
 	work_filepath = filePathName(state->workDir, filename);
-	free(filename);
+	aligned_free(filename);
 
 	/*
 	 * Create and open the working binary file
@@ -2118,9 +2118,9 @@ void write_p_val_to_file(struct state *state)
 	/*
 	 * Free allocated memory
 	 */
-	free(filename);
-	free(work_filepath);
-	free(final_filepath);
+	aligned_free(filename);
+	aligned_free(work_filepath);
+	aligned_free(final_filepath);
 }
 
 
@@ -2265,7 +2265,7 @@ append_string_to_linked_list(struct Node **head, char* string)
 	/*
 	 * Create the new node to append to the linked list
 	 */
-	struct Node *new_node = malloc(sizeof(*new_node));
+	struct Node *new_node = aligned_malloc(sizeof(*new_node));
 	new_node->filename = strdup(string);
 	new_node->next = NULL;
 

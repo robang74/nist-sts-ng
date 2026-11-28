@@ -127,7 +127,7 @@ RandomExcursions_init(struct state *state)
 	/*
 	 * Allocate and initialize excursion states mapping array
 	 */
-	state->rnd_excursion_stateX = malloc(NUMBER_OF_STATES_RND_EXCURSION * sizeof(state->rnd_excursion_stateX[0]));
+	state->rnd_excursion_stateX = aligned_malloc(NUMBER_OF_STATES_RND_EXCURSION * sizeof(state->rnd_excursion_stateX[0]));
 	if (state->rnd_excursion_stateX == NULL) {
 		errp(150, __func__, "cannot malloc of %ld elements of %ld bytes each for state->rnd_excursion_stateX",
 		     (long int) NUMBER_OF_STATES_RND_EXCURSION, sizeof(long int));
@@ -144,13 +144,13 @@ RandomExcursions_init(struct state *state)
 	/*
 	 * Allocate the array that will be used for holding the theoretical probabilities
 	 */
-	state->rnd_excursion_pi_terms = malloc(MAX_EXCURSION_RND_EXCURSION * sizeof(state->rnd_excursion_pi_terms[0]));
+	state->rnd_excursion_pi_terms = aligned_malloc(MAX_EXCURSION_RND_EXCURSION * sizeof(state->rnd_excursion_pi_terms[0]));
 	if (state->rnd_excursion_pi_terms == NULL) {
 		errp(150, __func__, "cannot malloc of %ld elements of %ld bytes each for state->rnd_excursion_pi_terms",
 		     (long int) MAX_EXCURSION_RND_EXCURSION, sizeof(state->rnd_excursion_pi_terms[0]));
 	}
 	for (i = 0; i < MAX_EXCURSION_RND_EXCURSION; i++) {
-		state->rnd_excursion_pi_terms[i] = malloc(DEGREES_OF_FREEDOM_RND_EXCURSION
+		state->rnd_excursion_pi_terms[i] = aligned_malloc(DEGREES_OF_FREEDOM_RND_EXCURSION
 							  * sizeof(state->rnd_excursion_pi_terms[0][0]));
 		if (state->rnd_excursion_pi_terms[i] == NULL) {
 			errp(150, __func__, "cannot malloc of %ld elements of %ld bytes each for "
@@ -271,7 +271,7 @@ RandomExcursions_iterate(struct thread_state *thread_state)
 
 	if (stat.test_possible == true) {
 
-		p_values = malloc(NUMBER_OF_STATES_RND_EXCURSION * sizeof(*p_values));
+		p_values = aligned_malloc(NUMBER_OF_STATES_RND_EXCURSION * sizeof(*p_values));
 
 		/*
 		 * Compute the test statistic and the p-value for each of the states.
@@ -871,7 +871,7 @@ RandomExcursions_print(struct state *state)
 	if (io_ret != 0) {
 		errp(155, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -887,7 +887,7 @@ RandomExcursions_print(struct state *state)
 	if (io_ret != 0) {
 		errp(155, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -950,7 +950,7 @@ RandomExcursions_print(struct state *state)
 			if (io_ret != 0) {
 				errp(155, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -1159,7 +1159,7 @@ RandomExcursions_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(157, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1239,7 +1239,7 @@ RandomExcursions_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1276,12 +1276,12 @@ RandomExcursions_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1289,23 +1289,23 @@ RandomExcursions_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 	if (state->rnd_excursion_stateX != NULL) {
-		free(state->rnd_excursion_stateX);
+		aligned_free(state->rnd_excursion_stateX);
 		state->rnd_excursion_stateX = NULL;
 	}
 	if (state->rnd_excursion_S != NULL) {
 		for (i = 0; i < state->numberOfThreads; i++) {
 			if (state->rnd_excursion_S[i] != NULL)
-				free(state->rnd_excursion_S[i]);
+				aligned_free(state->rnd_excursion_S[i]);
 		}
-		free(state->rnd_excursion_S);
+		aligned_free(state->rnd_excursion_S);
 		state->rnd_excursion_S = NULL;
 	}
 	if (state->rnd_excursion_cycle != NULL) {
@@ -1313,7 +1313,7 @@ RandomExcursions_destroy(struct state *state)
 			if (state->rnd_excursion_cycle[i] != NULL)
 				free_dyn_array(state->rnd_excursion_cycle[i]);
 		}
-		free(state->rnd_excursion_cycle);
+		aligned_free(state->rnd_excursion_cycle);
 		state->rnd_excursion_cycle = NULL;
 	}
 	// Free the theoretical probabilities matrix
@@ -1322,13 +1322,13 @@ RandomExcursions_destroy(struct state *state)
 		// Free all rows of the matrix
 		for (i = 0; i < MAX_EXCURSION_RND_EXCURSION; i++) {
 			if (state->rnd_excursion_pi_terms[i] != NULL) {
-				free(state->rnd_excursion_pi_terms[i]);
+				aligned_free(state->rnd_excursion_pi_terms[i]);
 				state->rnd_excursion_pi_terms[i] = NULL;
 			}
 		}
 
 		// Free the rows array of the theoretical probabilities matrix
-		free(state->rnd_excursion_pi_terms);
+		aligned_free(state->rnd_excursion_pi_terms);
 		state->rnd_excursion_pi_terms = NULL;
 	}
 

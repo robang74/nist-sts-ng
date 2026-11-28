@@ -201,7 +201,7 @@ Universal_init(struct state *state)
 	state->universal_logdist = NULL;
 	if (p <= LONG_MAX / 1010 && 1010 * p <= 1048576) {
 		long int max_distance = 1010 * p;
-		state->universal_logdist = malloc((size_t)(max_distance + 1) *
+		state->universal_logdist = aligned_malloc((size_t)(max_distance + 1) *
 						       sizeof(*state->universal_logdist));
 		if (state->universal_logdist != NULL) {
 			long int distance;
@@ -215,13 +215,13 @@ Universal_init(struct state *state)
 	/*
 	 * Allocate the T table (with block number of the last occurrence of each block) for each thread
 	 */
-	state->universal_T = malloc((size_t) state->numberOfThreads * sizeof(*state->universal_T));
+	state->universal_T = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->universal_T));
 	if (state->universal_T == NULL) {
 		errp(200, __func__, "cannot malloc for universal_T: %ld elements of %lu bytes each", state->numberOfThreads,
 		     sizeof(*state->universal_T));
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->universal_T[i] = malloc(p * sizeof(state->universal_T[i][0]));
+		state->universal_T[i] = aligned_malloc(p * sizeof(state->universal_T[i][0]));
 		if (state->universal_T[i] == NULL) {
 			errp(200, __func__, "cannot malloc of %ld elements of %ld bytes each for state->universal_T[%ld]",
 			     p, sizeof(state->universal_T[i][0]), i);
@@ -778,7 +778,7 @@ Universal_print(struct state *state)
 	if (io_ret != 0) {
 		errp(204, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -794,7 +794,7 @@ Universal_print(struct state *state)
 	if (io_ret != 0) {
 		errp(204, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -861,7 +861,7 @@ Universal_print(struct state *state)
 			if (io_ret != 0) {
 				errp(204, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -1070,7 +1070,7 @@ Universal_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(206, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1150,7 +1150,7 @@ Universal_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1187,12 +1187,12 @@ Universal_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1200,24 +1200,24 @@ Universal_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->universal_T[i] != NULL) {
-			free(state->universal_T[i]);
+			aligned_free(state->universal_T[i]);
 			state->universal_T[i] = NULL;
 		}
 	}
 	if (state->universal_T != NULL) {
-		free(state->universal_T);
+		aligned_free(state->universal_T);
 		state->universal_T = NULL;
 	}
-	free(state->universal_logdist);
+	aligned_free(state->universal_logdist);
 	state->universal_logdist = NULL;
 
 	return;

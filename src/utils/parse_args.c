@@ -859,7 +859,7 @@ parse_args(struct state *state, int argc, char **argv)
 				/*
 				 * Take the full path of each entry
 				 */
-				char *fullpath = malloc(strlen(state->pvalues_dir) + strlen(entry->d_name) + 2);
+				char *fullpath = aligned_malloc(strlen(state->pvalues_dir) + strlen(entry->d_name) + 2);
 				sprintf(fullpath, "%s/%s", state->pvalues_dir, entry->d_name);
 				stat(fullpath, &path_stat);
 
@@ -869,7 +869,7 @@ parse_args(struct state *state, int argc, char **argv)
 				if (S_ISREG(path_stat.st_mode)) {
 
 					int token_number = 0;
-					char **parsed_tokens = malloc(sizeof(*parsed_tokens) * 5);
+					char **parsed_tokens = aligned_malloc(sizeof(*parsed_tokens) * 5);
 					char *entry_name, *to_free;	// entry_name will be modified by strsep
 					to_free = entry_name = strdup(entry->d_name);
 
@@ -905,13 +905,13 @@ parse_args(struct state *state, int argc, char **argv)
 					/*
 					 * Free the pointer which we don't need anymore
 					 */
-					free(to_free);
+					aligned_free(to_free);
 				}
 
 				/*
 				 * Free another pointer which we don't need anymore
 				 */
-				free(fullpath);
+				aligned_free(fullpath);
 			}
 
 			/*

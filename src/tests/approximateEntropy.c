@@ -133,13 +133,13 @@ ApproximateEntropy_init(struct state *state)
 	/*
 	 * Allocate the array for the frequency count for each thread
 	 */
-	state->apen_C = malloc((size_t) state->numberOfThreads * sizeof(*state->apen_C));
+	state->apen_C = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->apen_C));
 	if (state->apen_C == NULL) {
 		errp(10, __func__, "cannot malloc for apen_C: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->apen_C));
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->apen_C[i] = malloc(state->apen_C_len * sizeof(state->apen_C[i][0]));
+		state->apen_C[i] = aligned_malloc(state->apen_C_len * sizeof(state->apen_C[i][0]));
 		if (state->apen_C[i] == NULL) {
 			errp(10, __func__, "cannot malloc of %ld elements of %ld bytes each for state->apen_C[%ld]",
 			     state->apen_C_len, sizeof(state->apen_C[i][0]), i);
@@ -702,7 +702,7 @@ ApproximateEntropy_print(struct state *state)
 	if (io_ret != 0) {
 		errp(14, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -718,7 +718,7 @@ ApproximateEntropy_print(struct state *state)
 	if (io_ret != 0) {
 		errp(14, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -781,7 +781,7 @@ ApproximateEntropy_print(struct state *state)
 			if (io_ret != 0) {
 				errp(14, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -988,7 +988,7 @@ ApproximateEntropy_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(16, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1068,7 +1068,7 @@ ApproximateEntropy_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1105,12 +1105,12 @@ ApproximateEntropy_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1118,21 +1118,21 @@ ApproximateEntropy_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->apen_C[i] != NULL) {
-			free(state->apen_C[i]);
+			aligned_free(state->apen_C[i]);
 			state->apen_C[i] = NULL;
 		}
 	}
 	if (state->apen_C != NULL) {
-		free(state->apen_C);
+		aligned_free(state->apen_C);
 		state->apen_C = NULL;
 	}
 

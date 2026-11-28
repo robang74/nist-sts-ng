@@ -120,7 +120,7 @@ grow_dyn_array(struct dyn_array *array, long int elms_to_allocate)
 	/*
 	 * Reallocate array
 	 */
-	data = realloc(array->data, (size_t) new_bytes);
+	data = aligned_realloc(array->data, (size_t) new_bytes);
 	if (data == NULL) {
 		errp(61, __func__, "failed to reallocate the dynamic array from a size of %ld bytes to a size of %ld bytes",
 		     old_bytes, new_bytes);
@@ -230,7 +230,7 @@ create_dyn_array(size_t elm_size, long int chunk, long int start_elm_count, int 
 	/*
 	 * Allocate new dynamic array
 	 */
-	ret = malloc(sizeof(struct dyn_array));
+	ret = aligned_malloc(sizeof(struct dyn_array));
 	if (ret == NULL) {
 		errp(62, __func__, "cannot malloc of %ld elements of %ld bytes each for dyn_array",
 		     (long int) 1, sizeof(struct dyn_array));
@@ -259,7 +259,7 @@ create_dyn_array(size_t elm_size, long int chunk, long int start_elm_count, int 
 		    ret->allocated, elm_size, number_of_bytes, SIZE_MAX);
 	}
 
-	ret->data = malloc((size_t) number_of_bytes);
+	ret->data = aligned_malloc((size_t) number_of_bytes);
 	if (ret->data == NULL) {
 		errp(62, __func__, "cannot malloc of %ld elements of %ld bytes each for dyn_array->data", ret->allocated,
 		     elm_size);
@@ -433,7 +433,7 @@ free_dyn_array(struct dyn_array *array)
 	 * Free any storage this dynamic array might have
 	 */
 	if (array->data != NULL) {
-		free(array->data);
+		aligned_free(array->data);
 		array->data = NULL;
 	}
 

@@ -360,7 +360,7 @@ init(struct state *state)
 	/*
 	 * Allocate the array for the bit streams copied to memory
 	 */
-	state->epsilon = calloc((size_t) state->numberOfThreads, sizeof(*state->epsilon));
+	state->epsilon = aligned_calloc((size_t) state->numberOfThreads, sizeof(*state->epsilon));
 	if (state->epsilon == NULL) {
 		errp(50, __func__, "cannot calloc for epsilon: %ld elements of %lu bytes each", state->numberOfThreads,
 		     sizeof(*state->epsilon));
@@ -370,7 +370,7 @@ init(struct state *state)
 	 * Allocate the array for the bit stream copied to memory for each thread
 	 */
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->epsilon[i] = calloc((size_t) state->tp.n, sizeof(BitSequence));
+		state->epsilon[i] = aligned_calloc((size_t) state->tp.n, sizeof(BitSequence));
 		if (state->epsilon[i] == NULL) {
 			errp(50, __func__, "cannot calloc for epsilon[%d]: %ld elements of %lu bytes each", i,
 			     state->tp.n, sizeof(BitSequence));
@@ -386,13 +386,13 @@ init(struct state *state)
 	    state->testVector[TEST_LONGEST_RUN] || state->testVector[TEST_DFT] ||
 	    state->testVector[TEST_UNIVERSAL] || state->testVector[TEST_LINEARCOMPLEXITY]) {
 		size_t packed_words = (size_t) (state->tp.n / 64) + (state->tp.n % 64 != 0) + 2;
-		state->epsilon_words = calloc((size_t) state->numberOfThreads, sizeof(*state->epsilon_words));
-		state->epsilon_ones = calloc((size_t) state->numberOfThreads, sizeof(*state->epsilon_ones));
-		state->walk_summary = calloc((size_t) state->numberOfThreads, sizeof(*state->walk_summary));
+		state->epsilon_words = aligned_calloc((size_t) state->numberOfThreads, sizeof(*state->epsilon_words));
+		state->epsilon_ones = aligned_calloc((size_t) state->numberOfThreads, sizeof(*state->epsilon_ones));
+		state->walk_summary = aligned_calloc((size_t) state->numberOfThreads, sizeof(*state->walk_summary));
 		if (state->epsilon_words == NULL || state->epsilon_ones == NULL || state->walk_summary == NULL)
 			errp(50, __func__, "cannot allocate packed stream metadata for %ld threads", state->numberOfThreads);
 		for (i = 0; i < state->numberOfThreads; ++i) {
-			state->epsilon_words[i] = calloc(packed_words, sizeof(*state->epsilon_words[i]));
+			state->epsilon_words[i] = aligned_calloc(packed_words, sizeof(*state->epsilon_words[i]));
 			if (state->epsilon_words[i] == NULL)
 				errp(50, __func__, "cannot allocate packed stream for thread %d", i);
 		}
@@ -1220,11 +1220,10 @@ destroy(struct state *state)
 	 * Perform clean up for each test
 	 */
 	dbg(DBG_LOW, "Start of destroy phase");
+#if 1 //RAF: is this part necessary, or exit() will do it anyway?
 	for (i = 1; i <= NUMOFTESTS; i++) {
-
 		// Check if the test is enabled
 		if (state->testVector[i] == true && testDriver[i].destroy != NULL) {
-
 			// Perform destroy of the test
 			testDriver[i].destroy(state);
 		}
@@ -1234,43 +1233,44 @@ destroy(struct state *state)
 	 * Free global allocated storage
 	 */
 	if (state->workDir != NULL && state->workDirFlag == true) {
-		free(state->workDir);
+		aligned_free(state->workDir);
 		state->workDir = NULL;
 	}
 	if (state->tmpepsilon != NULL) {
-		free(state->tmpepsilon);
+		aligned_free(state->tmpepsilon);
 		state->tmpepsilon = NULL;
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->epsilon[i] != NULL) {
-			free(state->epsilon[i]);
+			aligned_free(state->epsilon[i]);
 			state->epsilon[i] = NULL;
 		}
 	}
 	if (state->epsilon != NULL) {
-		free(state->epsilon);
+		aligned_free(state->epsilon);
 		state->epsilon = NULL;
 	}
 	if (state->epsilon_words != NULL) {
 		for (i = 0; i < state->numberOfThreads; ++i) {
-			free(state->epsilon_words[i]);
+			aligned_free(state->epsilon_words[i]);
 			state->epsilon_words[i] = NULL;
 		}
-		free(state->epsilon_words);
+		aligned_free(state->epsilon_words);
 		state->epsilon_words = NULL;
 	}
-	free(state->epsilon_ones);
+	aligned_free(state->epsilon_ones);
 	state->epsilon_ones = NULL;
-	free(state->walk_summary);
+	aligned_free(state->walk_summary);
 	state->walk_summary = NULL;
 	if (state->freqFilePath != NULL) {
-		free(state->freqFilePath);
+		aligned_free(state->freqFilePath);
 		state->freqFilePath = NULL;
 	}
 	if (state->finalReptPath != NULL) {
-		free(state->finalReptPath);
+		aligned_free(state->finalReptPath);
 		state->finalReptPath = NULL;
 	}
+#endif
 
 	/*
 	 * Report the end of the metric phase

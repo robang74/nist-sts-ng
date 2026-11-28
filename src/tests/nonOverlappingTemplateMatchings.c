@@ -248,13 +248,13 @@ NonOverlappingTemplateMatchings_init(struct state *state)
 	/*
 	 * Allocate special BitSequence
 	 */
-	state->nonper_seq = malloc((size_t) state->numberOfThreads * sizeof(*state->nonper_seq));
+	state->nonper_seq = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->nonper_seq));
 	if (state->nonper_seq == NULL) {
 		errp(130, __func__, "cannot malloc for nonper_seq: %ld elements of %lu bytes each", state->numberOfThreads,
 		     sizeof(*state->nonper_seq));
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->nonper_seq[i] = malloc(m * sizeof(state->nonper_seq[i][0]));
+		state->nonper_seq[i] = aligned_malloc(m * sizeof(state->nonper_seq[i][0]));
 		if (state->nonper_seq[i] == NULL) {
 			errp(130, __func__, "cannot malloc of %ld elements of %ld bytes each for state->nonper_seq[%ul]",
 			     m, sizeof(state->nonper_seq[i][0]), i);
@@ -497,7 +497,7 @@ NonOverlappingTemplateMatchings_iterate(struct thread_state *thread_state)
 	/*
 	 * Initialize array of nonover_stats
 	 */
-	nonover_stats = malloc((size_t) numOfTemplates[m] * sizeof(*nonover_stats));
+	nonover_stats = aligned_malloc((size_t) numOfTemplates[m] * sizeof(*nonover_stats));
 
 	/*
 	 * Build all template counts in one packed pass when the stream is binary.
@@ -1046,7 +1046,7 @@ NonOverlappingTemplateMatchings_print(struct state *state)
 	if (io_ret != 0) {
 		errp(135, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -1062,7 +1062,7 @@ NonOverlappingTemplateMatchings_print(struct state *state)
 	if (io_ret != 0) {
 		errp(135, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -1126,7 +1126,7 @@ NonOverlappingTemplateMatchings_print(struct state *state)
 			if (io_ret != 0) {
 				errp(135, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -1337,7 +1337,7 @@ NonOverlappingTemplateMatchings_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(137, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1418,7 +1418,7 @@ NonOverlappingTemplateMatchings_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1455,12 +1455,12 @@ NonOverlappingTemplateMatchings_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1468,26 +1468,26 @@ NonOverlappingTemplateMatchings_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 	if (state->nonovTemplates != NULL) {
 		free_dyn_array(state->nonovTemplates);
-		free(state->nonovTemplates);
+		aligned_free(state->nonovTemplates);
 		state->nonovTemplates = NULL;
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->nonper_seq[i] != NULL) {
-			free(state->nonper_seq[i]);
+			aligned_free(state->nonper_seq[i]);
 			state->nonper_seq[i] = NULL;
 		}
 	}
 	if (state->nonper_seq != NULL) {
-		free(state->nonper_seq);
+		aligned_free(state->nonper_seq);
 		state->nonper_seq = NULL;
 	}
 

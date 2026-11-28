@@ -149,33 +149,33 @@ LinearComplexity_init(struct state *state)
 	/*
 	 * Allocate special Linear Feedback Shift Register arrays for each thread
 	 */
-	state->linear_b = malloc((size_t) state->numberOfThreads * sizeof(*state->linear_b));
+	state->linear_b = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->linear_b));
 	if (state->linear_b == NULL) {
 		errp(100, __func__, "cannot malloc for linear_b: %ld elements of %lu bytes each", state->numberOfThreads,
 		     sizeof(*state->linear_b));
 	}
-	state->linear_c = malloc((size_t) state->numberOfThreads * sizeof(*state->linear_c));
+	state->linear_c = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->linear_c));
 	if (state->linear_c == NULL) {
 		errp(100, __func__, "cannot malloc for linear_c: %ld elements of %lu bytes each", state->numberOfThreads,
 		     sizeof(*state->linear_c));
 	}
-	state->linear_t = malloc((size_t) state->numberOfThreads * sizeof(*state->linear_t));
+	state->linear_t = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->linear_t));
 	if (state->linear_b == NULL) {
 		errp(100, __func__, "cannot malloc for linear_t: %ld elements of %lu bytes each", state->numberOfThreads,
 		     sizeof(*state->linear_t));
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->linear_b[i] = malloc(state->tp.linearComplexitySequenceLength * sizeof(state->linear_b[i][0]));
+		state->linear_b[i] = aligned_malloc(state->tp.linearComplexitySequenceLength * sizeof(state->linear_b[i][0]));
 		if (state->linear_b[i] == NULL) {
 			errp(100, __func__, "cannot malloc of %ld elements of %ld bytes each for state->linear_b[%ld]",
 			     state->tp.linearComplexitySequenceLength, sizeof(state->linear_b[i][0]), i);
 		}
-		state->linear_c[i] = malloc(state->tp.linearComplexitySequenceLength * sizeof(state->linear_c[i][0]));
+		state->linear_c[i] = aligned_malloc(state->tp.linearComplexitySequenceLength * sizeof(state->linear_c[i][0]));
 		if (state->linear_c[i] == NULL) {
 			errp(100, __func__, "cannot malloc of %ld elements of %ld bytes each for state->linear_c[%ld]",
 			     state->tp.linearComplexitySequenceLength, sizeof(state->linear_c[i][0]), i);
 		}
-		state->linear_t[i] = malloc(state->tp.linearComplexitySequenceLength * sizeof(state->linear_t[i][0]));
+		state->linear_t[i] = aligned_malloc(state->tp.linearComplexitySequenceLength * sizeof(state->linear_t[i][0]));
 		if (state->linear_t[i] == NULL) {
 			errp(100, __func__, "cannot malloc of %ld elements of %ld bytes each for state->linear_t[%ld]",
 			     state->tp.linearComplexitySequenceLength, sizeof(state->linear_t[i][0]), i);
@@ -789,7 +789,7 @@ LinearComplexity_print(struct state *state)
 	if (io_ret != 0) {
 		errp(104, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -805,7 +805,7 @@ LinearComplexity_print(struct state *state)
 	if (io_ret != 0) {
 		errp(104, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -868,7 +868,7 @@ LinearComplexity_print(struct state *state)
 			if (io_ret != 0) {
 				errp(104, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -1077,7 +1077,7 @@ LinearComplexity_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(106, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1157,7 +1157,7 @@ LinearComplexity_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1194,12 +1194,12 @@ LinearComplexity_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1207,39 +1207,39 @@ LinearComplexity_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->linear_b[i] != NULL) {
-			free(state->linear_b[i]);
+			aligned_free(state->linear_b[i]);
 			state->linear_b[i] = NULL;
 		}
 		if (state->linear_c[i] != NULL) {
-			free(state->linear_c[i]);
+			aligned_free(state->linear_c[i]);
 			state->linear_c[i] = NULL;
 		}
 		if (state->linear_t[i] != NULL) {
-			free(state->linear_t[i]);
+			aligned_free(state->linear_t[i]);
 			state->linear_t[i] = NULL;
 		}
 	}
 
 	if (state->linear_b != NULL) {
-		free(state->linear_b);
+		aligned_free(state->linear_b);
 		state->linear_b = NULL;
 	}
 	if (state->linear_c != NULL) {
-		free(state->linear_c);
+		aligned_free(state->linear_c);
 		state->linear_c = NULL;
 	}
 	if (state->linear_t != NULL) {
-		free(state->linear_t);
+		aligned_free(state->linear_t);
 		state->linear_t = NULL;
 	}
 

@@ -144,43 +144,43 @@ DiscreteFourierTransform_init(struct state *state)
 	/*
 	 * Allocate arrays that will be used by the DFT libraries, for each thread
 	 */
-	state->fft_X = malloc((size_t) state->numberOfThreads * sizeof(*state->fft_X));
+	state->fft_X = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->fft_X));
 	if (state->fft_X == NULL) {
 		errp(40, __func__, "cannot malloc for fft_X: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->fft_X));
 	}
 #if defined(LEGACY_FFT)
-	state->fft_wsave = malloc((size_t) state->numberOfThreads * sizeof(*state->fft_wsave));
+	state->fft_wsave = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->fft_wsave));
 	if (state->fft_wsave == NULL) {
 		errp(40, __func__, "cannot malloc for fft_wsave: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->fft_wsave));
 	}
 #else /* LEGACY_FFT */
-	state->fftw_out = malloc((size_t) state->numberOfThreads * sizeof(*state->fftw_out));
+	state->fftw_out = malloc((size_t) state->numberOfThreads * sizeof(*state->fftw_out)); // !aligned
 	if (state->fftw_out == NULL) {
 		errp(40, __func__, "cannot malloc for fftw_out: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->fftw_out));
 	}
-	state->fftw_p = malloc((size_t) state->numberOfThreads * sizeof(*state->fftw_p));
+	state->fftw_p = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->fftw_p));
 	if (state->fftw_p == NULL) {
 		errp(40, __func__, "cannot malloc for fftw_p: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->fftw_p));
 	}
 #endif /* LEGACY_FFT */
-	state->fft_m = malloc((size_t) state->numberOfThreads * sizeof(*state->fft_m));
+	state->fft_m = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->fft_m));
 	if (state->fft_m == NULL) {
 		errp(40, __func__, "cannot malloc for fft_m: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->fft_m));
 	}
 
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->fft_X[i] = calloc((size_t) state->tp.n, sizeof(state->fft_X[i][0]));
+		state->fft_X[i] = aligned_calloc((size_t) state->tp.n, sizeof(state->fft_X[i][0]));
 		if (state->fft_X[i] == NULL) {
 			errp(40, __func__, "cannot calloc of %ld elements of %ld bytes each for state->fft_X[%ld]",
 			     n, sizeof(state->fft_X[i][0]), i);
 		}
 #if defined(LEGACY_FFT)
-		state->fft_wsave[i] = calloc((size_t) 2 * state->tp.n, sizeof(state->fft_wsave[i][0]));
+		state->fft_wsave[i] = aligned_calloc((size_t) 2 * state->tp.n, sizeof(state->fft_wsave[i][0]));
 		if (state->fft_wsave[i] == NULL) {
 			errp(40, __func__, "cannot calloc of %ld elements of %ld bytes each for state->fft_wsave[%ld]",
 			     2 * n, sizeof(state->fft_wsave[i][0]), i);
@@ -193,7 +193,7 @@ DiscreteFourierTransform_init(struct state *state)
 		}
 		state->fftw_p[i] = fftw_plan_dft_r2c_1d((int) n, state->fft_X[i], state->fftw_out[i], FFTW_ESTIMATE);
 #endif /* LEGACY_FFT */
-		state->fft_m[i] = calloc((size_t) (n / 2 + 1), sizeof(state->fft_m[i][0]));
+		state->fft_m[i] = aligned_calloc((size_t) (n / 2 + 1), sizeof(state->fft_m[i][0]));
 		if (state->fft_m[i] == NULL) {
 			errp(40, __func__, "cannot calloc of %ld elements of %ld bytes each for state->fft_m[%ld]",
 			     n / 2 + 1, sizeof(state->fft_m[i][0]), i);
@@ -751,7 +751,7 @@ DiscreteFourierTransform_print(struct state *state)
 	if (io_ret != 0) {
 		errp(44, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -767,7 +767,7 @@ DiscreteFourierTransform_print(struct state *state)
 	if (io_ret != 0) {
 		errp(44, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -834,7 +834,7 @@ DiscreteFourierTransform_print(struct state *state)
 			if (io_ret != 0) {
 				errp(44, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -1043,7 +1043,7 @@ DiscreteFourierTransform_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(46, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1123,7 +1123,7 @@ DiscreteFourierTransform_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1160,12 +1160,12 @@ DiscreteFourierTransform_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1173,23 +1173,23 @@ DiscreteFourierTransform_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 
 
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->fft_X[i] != NULL) {
-			free(state->fft_X[i]);
+			aligned_free(state->fft_X[i]);
 			state->fft_X[i] = NULL;
 		}
 #if defined(LEGACY_FFT)
 		if (state->fft_wsave[i] != NULL) {
-			free(state->fft_wsave[i]);
+			aligned_free(state->fft_wsave[i]);
 			state->fft_wsave[i] = NULL;
 		}
 #else /* LEGACY_FFT */
@@ -1203,32 +1203,32 @@ DiscreteFourierTransform_destroy(struct state *state)
 		}
 #endif /* LEGACY_FFT */
 		if (state->fft_m[i] != NULL) {
-			free(state->fft_m[i]);
+			aligned_free(state->fft_m[i]);
 			state->fft_m[i] = NULL;
 		}
 	}
 
 	if (state->fft_X != NULL) {
-		free(state->fft_X);
+		aligned_free(state->fft_X);
 		state->fft_X = NULL;
 	}
 #if defined(LEGACY_FFT)
 	if (state->fft_wsave != NULL) {
-		free(state->fft_wsave);
+		aligned_free(state->fft_wsave);
 		state->fft_wsave = NULL;
 	}
 #else /* LEGACY_FFT */
 	if (state->fftw_out != NULL) {
-		free(state->fftw_out);
+		aligned_free(state->fftw_out);
 		state->fftw_out = NULL;
 	}
 	if (state->fftw_p != NULL) {
-		free(state->fftw_p);
+		aligned_free(state->fftw_p);
 		state->fftw_p = NULL;
 	}
 #endif /* LEGACY_FFT */
 	if (state->fft_m != NULL) {
-		free(state->fft_m);
+		aligned_free(state->fft_m);
 		state->fft_m = NULL;
 	}
 

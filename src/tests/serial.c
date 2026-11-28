@@ -124,13 +124,13 @@ Serial_init(struct state *state)
 		err(190, __func__, "m is too large, 1 << (m:%ld) can't be longer than %ld bits", m, BITS_N_LONGINT - 1);
 	}
 	state->serial_v_len = (long int) 1 << m;
-	state->serial_v = malloc((size_t) state->numberOfThreads * sizeof(*state->serial_v));
+	state->serial_v = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->serial_v));
 	if (state->serial_v == NULL) {
 		errp(190, __func__, "cannot malloc for serial_v: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->serial_v));
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
-		state->serial_v[i] = malloc(state->serial_v_len * sizeof(state->serial_v[i][0]));
+		state->serial_v[i] = aligned_malloc(state->serial_v_len * sizeof(state->serial_v[i][0]));
 		if (state->serial_v[i] == NULL) {
 			errp(190, __func__, "cannot malloc of %ld elements of %ld bytes each for state->serial_v[%ld]",
 			     state->serial_v_len, sizeof(state->universal_T[i][0]), i);
@@ -789,7 +789,7 @@ Serial_print(struct state *state)
 	if (io_ret != 0) {
 		errp(195, __func__, "error closing: %s", stats_txt);
 	}
-	free(stats_txt);
+	aligned_free(stats_txt);
 	stats_txt = NULL;
 
 	/*
@@ -805,7 +805,7 @@ Serial_print(struct state *state)
 	if (io_ret != 0) {
 		errp(195, __func__, "error closing: %s", results_txt);
 	}
-	free(results_txt);
+	aligned_free(results_txt);
 	results_txt = NULL;
 
 	/*
@@ -868,7 +868,7 @@ Serial_print(struct state *state)
 			if (io_ret != 0) {
 				errp(195, __func__, "error closing: %s", data_txt);
 			}
-			free(data_txt);
+			aligned_free(data_txt);
 			data_txt = NULL;
 		}
 	}
@@ -1077,7 +1077,7 @@ Serial_metrics(struct state *state)
 	/*
 	 * Allocate uniformity frequency bins
 	 */
-	freqPerBin = malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
+	freqPerBin = aligned_malloc(state->tp.uniformity_bins * sizeof(freqPerBin[0]));
 	if (freqPerBin == NULL) {
 		errp(197, __func__, "cannot malloc of %ld elements of %ld bytes each for freqPerBin",
 		     state->tp.uniformity_bins, sizeof(long int));
@@ -1157,7 +1157,7 @@ Serial_metrics(struct state *state)
 	/*
 	 * Free allocated storage
 	 */
-	free(freqPerBin);
+	aligned_free(freqPerBin);
 	freqPerBin = NULL;
 
 	return;
@@ -1194,12 +1194,12 @@ Serial_destroy(struct state *state)
 	 */
 	if (state->stats[test_num] != NULL) {
 		free_dyn_array(state->stats[test_num]);
-		free(state->stats[test_num]);
+		aligned_free(state->stats[test_num]);
 		state->stats[test_num] = NULL;
 	}
 	if (state->p_val[test_num] != NULL) {
 		free_dyn_array(state->p_val[test_num]);
-		free(state->p_val[test_num]);
+		aligned_free(state->p_val[test_num]);
 		state->p_val[test_num] = NULL;
 	}
 
@@ -1207,21 +1207,21 @@ Serial_destroy(struct state *state)
 	 * Free other test storage
 	 */
 	if (state->datatxt_fmt[test_num] != NULL) {
-		free(state->datatxt_fmt[test_num]);
+		aligned_free(state->datatxt_fmt[test_num]);
 		state->datatxt_fmt[test_num] = NULL;
 	}
 	if (state->subDir[test_num] != NULL) {
-		free(state->subDir[test_num]);
+		aligned_free(state->subDir[test_num]);
 		state->subDir[test_num] = NULL;
 	}
 	for (i = 0; i < state->numberOfThreads; i++) {
 		if (state->serial_v[i] != NULL) {
-			free(state->serial_v[i]);
+			aligned_free(state->serial_v[i]);
 			state->serial_v[i] = NULL;
 		}
 	}
 	if (state->serial_v != NULL) {
-		free(state->serial_v);
+		aligned_free(state->serial_v);
 		state->serial_v = NULL;
 	}
 
