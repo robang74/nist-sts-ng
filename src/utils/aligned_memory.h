@@ -52,44 +52,108 @@ void * aligned_malloc(size_t sze);
 #else
 void aligned_free(void *ptr);
 #endif
+void * aligned_realloc(void *ptr, size_t new_sze);
 
 #endif /* .h */
 #else /* .c */
-
-#if _POSIX_C_SOURCE >= 200112L
-
-#include <errno.h>
-#include <malloc.h>
-void * aligned_malloc(size_t sze)
-{
-    static const size_t asz = sizeof(void *);
-    void *ptr = NULL;
-    if (sze == 0) {
-        errno = EINVAL;
-    } else
-    if (sze > SIZE_MAX - (asz - 1)) {
-        errno = ENOMEM;
-    } else {
-        sze = (sze + asz - 1) & ~(asz - 1);
-        errno = posix_memalign(&ptr, asz, sze);
-        if (errno) ptr = NULL;
-    }
-    return ptr;
-}
-
-//#define aligned_free free
-
-#else
 
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    void *raw;
+    size_t size;
+} aligned_ptr_t;
+
+#if _POSIX_C_SOURCE >= 200112L
+
+static inline size_t
+align_lenght(size_t len, size_t algn)
+{
+    return (len + (alg - 1)) & ~(alg - 1);
+}
+
+void * posix_aligned_malloc(size_t sze)
+{
+    static const size_t aze = sizeof(void *);
+    const size_t align = aze > hdr
+        ? aze : align_lenght(sizeof(aligned_ptr_t), aze);
+
+    if (sze == 0) {
+        errno = EINVAL;
+        return NULL;
+    }
+    if (sze > SIZE_MAX - align) {
+        errno = ENOMEM;
+        return NULL;
+    }
+
+    size_t total = align_lenght(align + sze, align);
+    if (total < align + sze) {
+        errno = ENOMEM;
+        return NULL;
+    }
+
+    void *raw = NULL;
+    int rc = posix_memalign(&raw, align, total);
+    if (rc != 0) {
+        errno = rc;
+        return NULL;
+    }
+
+    /* Place header immediately before the aligned memory returned to caller */
+    unsigned char *mem = (unsigned char *)raw + align;
+    aligned_ptr_t *hdr = (aligned_ptr_t *)mem - 1;
+    hdr->raw = raw;
+    hdr->size = sze;
+
+    return mem;
+}
+
+void aligned_free(void *ptr)
+{
+    if (!ptr) {
+        return;
+    }
+    aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
+    free(hdr->raw);
+}
+
+void * aligned_realloc(void *ptr, size_t new_sze)
+{
+    if (!ptr) {
+        return aligned_malloc(new_sze);
+    }
+    if (new_sze == 0) {
+        aligned_free(ptr);
+        errno = EINVAL; // design choice to set errno to EINVAL
+        return NULL;
+    }
+
+    aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
+    size_t old_sze = hdr->size;
+
+    void *next = aligned_malloc(new_sze);
+    if (!next) {
+        /* Matches standard realloc(): leave ptr valid and untouched on failure */
+        return NULL;
+    }
+
+    size_t to_copy = old_sze < new_sze ? old_sze : new_sze;
+    memcpy(next, ptr, to_copy);
+    aligned_free(ptr);
+    return next;
+}
+
+#else
 
 void * aligned_malloc(size_t sze)
 {
     static const size_t asz = sizeof(void *); /* power of two >= sizeof(void *) */
-    const size_t overhead = (asz - 1) + sizeof(void *);
+    const size_t overhead = (asz - 1) + sizeof(aligned_ptr_t);
 
     if (sze == 0) {
         errno = EINVAL;
@@ -102,23 +166,73 @@ void * aligned_malloc(size_t sze)
 
     void *raw = malloc(sze + overhead);
     if (!raw) {
+        errno = ENOMEM;
         return NULL;
     }
 
-    uintptr_t start = (uintptr_t)raw + sizeof(void *);
+    uintptr_t start = (uintptr_t)raw + sizeof(aligned_ptr_t);
     uintptr_t aligned = (start + (asz - 1)) & ~(uintptr_t)(asz - 1);
 
-    ((void **)aligned)[-1] = raw;
+    aligned_ptr_t *hdr = (aligned_ptr_t *)aligned - 1;
+    hdr->raw = raw;
+    hdr->size = sze;
+
     return (void *)aligned;
 }
 
 void aligned_free(void *ptr)
 {
     if (ptr) {
-        free(((void **)ptr)[-1]);
+        aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
+        free(hdr->raw);
     }
 }
 
+void * aligned_realloc(void *ptr, size_t new_sze)
+{
+    if (!ptr) {
+        return aligned_malloc(new_sze);
+    }
+    if (new_sze == 0) {
+        aligned_free(ptr);
+        errno = EINVAL; // design choice to set errno to EINVAL
+        return NULL;
+    }
+
+    aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
+    size_t old_sze = hdr->size;
+
+    void *next = aligned_malloc(new_sze);
+    if (!next) {
+        return NULL; // original ptr untouched, behaves like realloc()
+    }
+
+    memcpy(next, ptr, old_sze < new_sze ? old_sze : new_sze);
+    aligned_free(ptr);
+    return next;
+}
+
 #endif
+
+void * aligned_calloc(size_t nmemb, size_t size)
+{
+    if (nmemb == 0) {
+        errno = EINVAL; // design choice to set errno to EINVAL
+        return NULL;
+    }
+    if (size > SIZE_MAX / nmemb) {
+        errno = ENOMEM;
+        return NULL;
+    }
+
+    size_t total = nmemb * size;
+    void *ptr = aligned_malloc(total);
+    if (!ptr) {
+        errno = ENOMEM;
+        return NULL;
+    }
+    memset(ptr, 0, total);
+    return ptr;
+}
 
 #endif /* .c */
