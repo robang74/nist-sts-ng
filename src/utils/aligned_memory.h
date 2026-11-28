@@ -53,6 +53,7 @@ void * aligned_malloc(size_t sze);
 void aligned_free(void *ptr);
 #endif
 void * aligned_realloc(void *ptr, size_t new_sze);
+void * aligned_calloc(size_t nmemb, size_t size);
 
 #endif /* .h */
 #else /* .c */
@@ -76,7 +77,7 @@ align_lenght(size_t len, size_t algn)
     return (len + (alg - 1)) & ~(alg - 1);
 }
 
-void * posix_aligned_malloc(size_t sze)
+void * aligned_malloc(size_t sze)
 {
     static const size_t aze = sizeof(void *);
     const size_t align = aze > hdr
