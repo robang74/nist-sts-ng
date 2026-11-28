@@ -116,11 +116,13 @@ void * aligned_malloc(size_t sze)
 
 void aligned_free(void *ptr)
 {
-    if (!ptr) {
-        return;
+    if (ptr) {
+        aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
+        ptr = hdr->raw; //RAF: reset the header, defensive coding
+        hdr->raw  = 0 ;
+        hdr->size = 0 ;
+        free(ptr);
     }
-    aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
-    free(hdr->raw);
 }
 
 void * aligned_realloc(void *ptr, size_t new_sze)
@@ -185,7 +187,18 @@ void aligned_free(void *ptr)
 {
     if (ptr) {
         aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
-        free(hdr->raw);
+        if (hdr->raw == NULL) return;
+        if ((uintptr_t)hdr->raw >= (uintptr_t)ptr) {
+            fprintf(stderr, "BAD hdr->raw=%p for ptr=%p (hdr=%p)\n",
+                hdr->raw, ptr, (void *)hdr);
+        } /* else {
+            fprintf(stderr, "DBG hdr->raw=%p for ptr=%p (hdr=%p)\n",
+                hdr->raw, ptr, (void *)hdr);
+        } */
+        ptr = hdr->raw; //RAF: reset the header, defensive coding
+        hdr->raw  = 0 ;
+        hdr->size = 0 ;
+        free(ptr);
     }
 }
 
