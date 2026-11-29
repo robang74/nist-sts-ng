@@ -185,15 +185,17 @@ void aligned_free(void *ptr)
     if (ptr) {
         aligned_ptr_t *hdr = &((aligned_ptr_t *)ptr)[-1];
         if (hdr->raw == NULL) return;
+#if 0 //RAF: for warning and debug
         if ((uintptr_t)hdr->raw != (uintptr_t)ptr - sizeof(aligned_ptr_t)) {
-            fprintf(stderr, "BAD hdr->raw=%p for ptr=%p (hdr=%p)\n",
+            fprintf(stderr, "Warning: BAD hdr->raw=%p for ptr=%p (hdr=%p)\n",
                 hdr->raw, ptr, (void *)hdr);
         }
-#if 0
+#if 0 //RAF: for an intensive debug
         else {
             fprintf(stderr, "DBG hdr->raw=%p for ptr=%p (hdr=%p)\n",
                 hdr->raw, ptr, (void *)hdr);
         }
+#endif
 #endif
         ptr = hdr->raw; //RAF: reset the header, defensive coding
         hdr->raw  = 0 ;

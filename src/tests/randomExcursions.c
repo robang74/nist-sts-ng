@@ -225,7 +225,7 @@ RandomExcursions_iterate(struct thread_state *thread_state)
 	long int x;			// State value to test
 	long int labs_x;			// Absolute value of the state value x
 	double p_value;			// p_value iteration test result(s)
-	double *p_values;		// Array of p-values produced by this test
+	double *p_values = NULL;		// Array of p-values produced by this test
 	double sum_term;		// Value whose square is used to compute the test statistic
 	long int i;
 	long int j;
@@ -414,6 +414,8 @@ RandomExcursions_iterate(struct thread_state *thread_state)
 	if (thread_state->mutex != NULL) {
 		pthread_mutex_unlock(thread_state->mutex);
 	}
+
+	aligned_free(p_values);
 
 	return;
 }

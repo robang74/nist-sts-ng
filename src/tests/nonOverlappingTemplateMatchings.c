@@ -637,6 +637,8 @@ NonOverlappingTemplateMatchings_iterate(struct thread_state *thread_state)
 		pthread_mutex_unlock(thread_state->mutex);
 	}
 
+	aligned_free(nonover_stats);
+
 	return;
 }
 

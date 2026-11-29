@@ -156,7 +156,7 @@ DiscreteFourierTransform_init(struct state *state)
 		     sizeof(*state->fft_wsave));
 	}
 #else /* LEGACY_FFT */
-	state->fftw_out = malloc((size_t) state->numberOfThreads * sizeof(*state->fftw_out)); // !aligned
+	state->fftw_out = aligned_malloc((size_t) state->numberOfThreads * sizeof(*state->fftw_out)); // !aligned
 	if (state->fftw_out == NULL) {
 		errp(40, __func__, "cannot malloc for fftw_out: %ld elements of %ld bytes each", state->numberOfThreads,
 		     sizeof(*state->fftw_out));

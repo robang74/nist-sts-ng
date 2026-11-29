@@ -596,7 +596,7 @@ parse_args(struct state *state, int argc, char **argv)
 			 * Write experiment results under workDir
 			 */
 			state->workDirFlag = true;
-			state->workDir = strdup(optarg);
+			state->workDir = aligned_strdup(optarg);
 			if (state->workDir == NULL) {
 				errp(1, __func__, "strdup of %lu bytes for -w workDir failed", strlen(optarg));
 			}
@@ -680,7 +680,7 @@ parse_args(struct state *state, int argc, char **argv)
 			break;
 
 		case 'd':	// -d folder with precomputed .pvalues files
-			state->pvalues_dir = strdup(optarg);
+			state->pvalues_dir = aligned_strdup(optarg);
 			if (state->pvalues_dir == NULL) {
 				errp(1, __func__, "strdup of %lu bytes for -w pvalues_dir failed", strlen(optarg));
 			}
@@ -708,7 +708,7 @@ parse_args(struct state *state, int argc, char **argv)
 
 	// parse last argument based on mode
 	if (optind == argc - 1) {
-		state->randomDataPath = strdup(argv[argc-1]);
+		state->randomDataPath = aligned_strdup(argv[argc-1]);
 		if (state->randomDataPath == NULL) {
 			errp(1, __func__, "strdup of %lu bytes for randdata arg", strlen(optarg));
 		}
@@ -871,7 +871,7 @@ parse_args(struct state *state, int argc, char **argv)
 					int token_number = 0;
 					char **parsed_tokens = aligned_malloc(sizeof(*parsed_tokens) * 5);
 					char *entry_name, *to_free;	// entry_name will be modified by strsep
-					to_free = entry_name = strdup(entry->d_name);
+					to_free = entry_name = aligned_strdup(entry->d_name);
 
 					/*
 					 * Take the first 5 (if present) tokens of the filename, where for token

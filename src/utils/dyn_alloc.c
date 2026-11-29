@@ -413,6 +413,11 @@ append_array(struct dyn_array *array, void *array_to_add_p, long int total_eleme
 }
 
 
+typedef struct {
+    void *raw;
+    size_t size;
+} aligned_ptr_t;
+
 /*
  * Free_dyn_array - free a dynamic array
  *

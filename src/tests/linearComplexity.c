@@ -39,7 +39,6 @@
 #include "../utils/debug.h"
 #include "../utils/packed.h"
 
-
 /*
  * Private stats - stats.txt information for this test
  */

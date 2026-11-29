@@ -177,7 +177,7 @@ RandomExcursionsVariant_iterate(struct thread_state *thread_state)
 	struct RandomExcursionsVariant_private_stats stat;	// Stats for this iteration
 	struct sts_walk_summary *walk;
 	double p_value;		// p_value iteration test result(s)
-	double *p_values;	// Array of p-values produced by this test
+	double *p_values = NULL;	// Array of p-values produced by this test
 	long int i;
 	/*
 	 * Check preconditions (firewall)
@@ -339,6 +339,8 @@ RandomExcursionsVariant_iterate(struct thread_state *thread_state)
 	if (thread_state->mutex != NULL) {
 		pthread_mutex_unlock(thread_state->mutex);
 	}
+
+	aligned_free(p_values);
 
 	return;
 }

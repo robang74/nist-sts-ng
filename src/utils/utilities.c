@@ -1588,6 +1588,8 @@ handleFileBasedBitStreams(struct state *state)
 	}
 	state->streamFile = NULL;
 
+	aligned_free(thread_args);
+
 	return;
 }
 
@@ -2266,7 +2268,7 @@ append_string_to_linked_list(struct Node **head, char* string)
 	 * Create the new node to append to the linked list
 	 */
 	struct Node *new_node = aligned_malloc(sizeof(*new_node));
-	new_node->filename = strdup(string);
+	new_node->filename = aligned_strdup(string);
 	new_node->next = NULL;
 
 	/*
