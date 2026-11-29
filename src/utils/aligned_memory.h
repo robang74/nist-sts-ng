@@ -46,14 +46,11 @@
 
 #define MEM_PAGE_SIZE (4096U)
 
-void * aligned_malloc(size_t sze);
-#if _POSIX_C_SOURCE >= 200112L
-#define aligned_free free
-#else
 void aligned_free(void *ptr);
-#endif
+void * aligned_malloc(size_t sze);
 void * aligned_realloc(void *ptr, size_t new_sze);
 void * aligned_calloc(size_t nmemb, size_t size);
+char * aligned_strdup(const char *s);
 
 #endif /* .h */
 #else /* .c */
@@ -186,15 +183,18 @@ void * aligned_malloc(size_t sze)
 void aligned_free(void *ptr)
 {
     if (ptr) {
-        aligned_ptr_t *hdr = (aligned_ptr_t *)ptr - 1;
+        aligned_ptr_t *hdr = &((aligned_ptr_t *)ptr)[-1];
         if (hdr->raw == NULL) return;
-        if ((uintptr_t)hdr->raw >= (uintptr_t)ptr) {
+        if ((uintptr_t)hdr->raw != (uintptr_t)ptr - sizeof(aligned_ptr_t)) {
             fprintf(stderr, "BAD hdr->raw=%p for ptr=%p (hdr=%p)\n",
                 hdr->raw, ptr, (void *)hdr);
-        } /* else {
+        }
+#if 0
+        else {
             fprintf(stderr, "DBG hdr->raw=%p for ptr=%p (hdr=%p)\n",
                 hdr->raw, ptr, (void *)hdr);
-        } */
+        }
+#endif
         ptr = hdr->raw; //RAF: reset the header, defensive coding
         hdr->raw  = 0 ;
         hdr->size = 0 ;
@@ -247,6 +247,29 @@ void * aligned_calloc(size_t nmemb, size_t size)
     }
     memset(ptr, 0, total);
     return ptr;
+}
+
+char * aligned_strdup(const char *s)
+{
+    if (!s) {
+        errno = EINVAL; // design choice to set errno to EINVAL
+        return NULL;
+    }
+
+    size_t len = strlen(s);
+    if (len == SIZE_MAX) {
+        errno = ENOMEM;
+        return NULL;
+    }
+
+    char *copy = aligned_malloc(len + 1);
+    if (copy == NULL) {
+        errno = ENOMEM;
+        return NULL;
+    }
+
+    memcpy(copy, s, len + 1);
+    return copy;
 }
 
 #endif /* .c */
