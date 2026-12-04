@@ -75,6 +75,22 @@ debug_make:
 legacy:
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
 
+TFFT_DIR := tinyfft
+
+$(TFFT_DIR)/tinyfft.o: $(TFFT_DIR)/tinyfft.c $(TFFT_DIR)/tinyfft.h
+	$(CC) -O3 -std=c99 -c -o $@ $<
+
+$(TFFT_DIR)/libtinyfft.a: $(TFFT_DIR)/tinyfft.o
+	$(AR) rcs $@ $<
+
+$(TFFT_DIR)/tinyfft_avx.o: $(TFFT_DIR)/tinyfft_avx.c $(TFFT_DIR)/tinyfft_avx.h
+	$(CC) -O3 -std=c99 -mavx -mfma -c -o $@ $<
+
+$(TFFT_DIR)/libtinyfft_avx.a: $(TFFT_DIR)/tinyfft_avx.o
+	$(AR) rcs $@ $<
+
+tinyfft: $(TFFT_DIR)/libtinyfft_avx.a
+
 sts:
 	$(SRCMAKE) ../sts ${PASSDOWN_VARS}
 
