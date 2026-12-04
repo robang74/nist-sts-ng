@@ -1,0 +1,49 @@
+TinyFFT paired-real DFT kernel for NIST STS test 7
+==================================================
+
+Files
+-----
+- tinyfft_dft_pair.c
+- tinyfft_dft_pair.h
+
+Purpose
+-------
+Pack two independent real NIST DFT-test streams into one complex tinyfft
+transform, then recover the two real spectra from Hermitian symmetry.
+The helper returns the N1 counts for both streams. It does not update NIST
+STS counters, p-value arrays, stats files, or scheduler state.
+
+API requirements
+----------------
+- Build/link against tinyfft_avx.c and include tinyfft_avx.h.
+- n must be exactly 2^k, with 1 <= k <= 30.
+- bits_a and bits_b each contain n bytes, each 0 or 1.
+- xr and xi each contain n doubles and must be 32-byte aligned.
+- w has n/2 complex entries and must be initialized with tfft_init_avx(k, w).
+- threshold is sqrt(log(20.0) * n).
+
+Call example
+------------
+long n1_a, n1_b;
+int rc = tinyfft_dft_pair_count_avx(k, n, bits_a, bits_b,
+                                  xr, xi, w, sqrt_log20_n,
+                                  &n1_a, &n1_b);
+
+Validation status
+-----------------
+The spectrum unpacking, bit-reversed indexing, and N1 counting were tested
+against direct O(n^2) DFT reference calculations for small power-of-two sizes
+(4 through 256), including AddressSanitizer and UndefinedBehaviorSanitizer.
+The test used a stub implementation of tfft_fft_avx that computes the exact
+DFT and stores it in tinyfft's documented bit-reversed layout. The actual
+TinyFFT AVX implementation and the full NIST STS integration have NOT yet
+been built or benchmarked here.
+
+Integration limitation
+----------------------
+This is the computation kernel, not a drop-in replacement for
+src/tests/discreteFourierTransform.c. The current NIST callback processes one
+stream at a time; the optimization needs two streams at once. Pairing streams
+must be coordinated with the worker/input scheduler and the NIST per-stream
+result bookkeeping. Do not call this kernel with a duplicated stream or
+silently pad a non-power-of-two stream.
