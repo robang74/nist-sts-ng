@@ -123,4 +123,12 @@ extern void RandomExcursionsVariant_destroy(struct state *state);
 extern void LinearComplexity_destroy(struct state *state);
 extern void Serial_destroy(struct state *state);
 
+
+/* Test 16: paired real-input DFT through tinyfft. */
+extern void TinyFFTDFTPair_init(struct state *state);
+extern void TinyFFTDFTPair_iterate(struct thread_state *thread_state);
+extern void TinyFFTDFTPair_print(struct state *state);
+extern void TinyFFTDFTPair_metrics(struct state *state);
+extern void TinyFFTDFTPair_destroy(struct state *state);
+extern void TinyFFTDFTPair_finish(struct state *state);
 #endif				/* STAT_FNCS_H */

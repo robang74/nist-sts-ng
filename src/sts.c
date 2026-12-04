@@ -341,6 +341,7 @@ main(int argc, char *argv[])
 	 */
 	if (run_state.runMode != MODE_ASSESS_ONLY) {
 		invokeTestSuite(&run_state);
+		finalize(&run_state);	// Flush deferred test work, even without -s
 
 		/*
 		 * Print p-values and stats of each test in separate files (if needed)

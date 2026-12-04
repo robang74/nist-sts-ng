@@ -69,6 +69,7 @@ DESTBINDIR= /usr/local/bin
 CSRC= sts.c tests/frequency.c tests/blockFrequency.c \
 	tests/cusum.c tests/runs.c tests/longestRunOfOnes.c \
 	tests/serial.c tests/rank.c tests/discreteFourierTransform.c \
+	tests/discreteFourierTransformTinyfftPair.c tests/tinyfft_dft_pair.c \
 	tests/nonOverlappingTemplateMatchings.c \
 	tests/overlappingTemplateMatchings.c tests/universal.c \
 	tests/approximateEntropy.c tests/randomExcursions.c \
@@ -80,7 +81,7 @@ CSRC= sts.c tests/frequency.c tests/blockFrequency.c \
 HSRC= utils/cephes.h utils/config.h utils/defs.h \
 	utils/dfft.h utils/externs.h \
 	utils/matrix.h utils/stat_fncs.h utils/utilities.h utils/debug.h \
-	utils/dyn_alloc.h utils/packed.h
+	utils/dyn_alloc.h utils/packed.h tests/tinyfft_dft_pair.h
 
 SRCS= ${CSRC} ${HSRC}
 
@@ -93,6 +94,7 @@ LEGACY_ONLY_OBJ= utils/dyn_alloc_legacy.o utils/packed_legacy.o \
       tests/overlappingTemplateMatchings_legacy.o tests/universal_legacy.o \
       tests/approximateEntropy_legacy.o tests/randomExcursions_legacy.o \
       tests/randomExcursionsVariant_legacy.o tests/linearComplexity_legacy.o \
+      tests/discreteFourierTransformTinyfftPair_legacy.o tests/tinyfft_dft_pair_legacy.o \
       utils/cephes_legacy.o utils/matrix_legacy.o \
       utils/utilities_legacy.o \
       utils/parse_args_legacy.o utils/debug_legacy.o utils/driver_legacy.o
@@ -105,6 +107,7 @@ MODERN_ONLY_OBJ= utils/dyn_alloc.o utils/packed.o \
       tests/overlappingTemplateMatchings.o tests/universal.o \
       tests/approximateEntropy.o tests/randomExcursions.o \
       tests/randomExcursionsVariant.o tests/linearComplexity.o \
+      tests/discreteFourierTransformTinyfftPair.o tests/tinyfft_dft_pair.o \
       utils/cephes.o utils/matrix.o \
       utils/utilities.o \
       utils/parse_args.o utils/debug.o utils/driver.o
@@ -218,8 +221,24 @@ tests/rank_legacy.o: tests/rank.c
 tests/discreteFourierTransform.o: tests/discreteFourierTransform.c
 	${CC} -c -o $@ ${CFLAGS} tests/discreteFourierTransform.c
 
+tests/discreteFourierTransformTinyfftPair.o tests/tinyfft_dft_pair.o: tests/tinyfft_dft_pair.h
+tests/discreteFourierTransformTinyfftPair.o tests/tinyfft_dft_pair.o: ../tinyfft/tinyfft.h ../tinyfft/tinyfft_avx.h
+tests/discreteFourierTransformTinyfftPair_legacy.o tests/tinyfft_dft_pair_legacy.o: tests/tinyfft_dft_pair.h
+tests/discreteFourierTransformTinyfftPair_legacy.o tests/tinyfft_dft_pair_legacy.o: ../tinyfft/tinyfft.h ../tinyfft/tinyfft_avx.h
 tests/discreteFourierTransform_legacy.o: tests/discreteFourierTransform.c
 	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT tests/discreteFourierTransform.c
+
+tests/discreteFourierTransformTinyfftPair.o: tests/discreteFourierTransformTinyfftPair.c
+	${CC} -c -o $@ ${CFLAGS} ${TINYFFT_CFLAGS} $<
+
+tests/tinyfft_dft_pair.o: tests/tinyfft_dft_pair.c
+	${CC} -c -o $@ ${CFLAGS} ${TINYFFT_CFLAGS} $<
+
+tests/discreteFourierTransformTinyfftPair_legacy.o: tests/discreteFourierTransformTinyfftPair.c
+	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT ${TINYFFT_CFLAGS} $<
+
+tests/tinyfft_dft_pair_legacy.o: tests/tinyfft_dft_pair.c
+	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT ${TINYFFT_CFLAGS} $<
 
 tests/nonOverlappingTemplateMatchings.o: tests/nonOverlappingTemplateMatchings.c
 	${CC} -c -o $@ ${CFLAGS} tests/nonOverlappingTemplateMatchings.c
@@ -330,7 +349,7 @@ clobber: clean
 		${RM} -rf "$$i"; \
 	    fi; \
 	done
-	@for i in $$(seq -w 01 15); do \
+	@for i in $$(seq -w 01 16); do \
 	    if [[ -e "eachrun_$$i" ]]; then \
 		echo ${RM} -rf "eachrun_$$i"; \
 		${RM} -rf "eachrun_$$i"; \
@@ -378,13 +397,13 @@ valgrind: sts
 		${TEE} valrun/valgrind.out
 
 valgrindeach: sts
-	@for i in $$(seq -w 01 15); do \
+	@for i in $$(seq -w 01 16); do \
 	    if [[ -e "eachrun_$$i" ]]; then \
 		echo ${RM} -rf "eachrun_$$i"; \
 		${RM} -rf "eachrun_$$i"; \
 	    fi; \
 	done
-	for i in $$(seq -w 01 15); do \
+	for i in $$(seq -w 01 16); do \
 	    ${MKDIR} -p "eachrun_$$i"; \
 	    ${VALGRIND} ${VALGRIND_OPTIONS} ./sts -b -t "$$i" -i 20 -g 4 -I 1 -w "eachrun_$$i" -v 3 1000000 2>&1 | \
 		    ${TEE} eachrun_$$i/valgrind.out; \

@@ -162,6 +162,7 @@ static struct state const defaultstate = {
 	 "RandomExcursionsVariant",	// TEST_RND_EXCURSION_VAR = 13, Random Excursions Variant test (randomExcursionsVariant.c)
 	 "Serial",			// TEST_SERIAL = 14, Serial test (serial.c)
 	 "LinearComplexity",		// TEST_LINEARCOMPLEXITY = 15, Linear Complexity test (linearComplexity.c)
+	 "DFT-tinyfft-pair",		// TEST_DFT_TINYFFT_PAIR = 16, paired tinyfft DFT (experimental)
 	},
 	{NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
 	 NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -185,6 +186,7 @@ static struct state const defaultstate = {
 	 NUMBER_OF_STATES_RND_EXCURSION_VAR,	// TEST_RND_EXCURSION_VAR = 13
 	 2,					// TEST_SERIAL = 14
 	 1,					// TEST_LINEARCOMPLEXITY = 15
+	 1,					// TEST_DFT_TINYFFT_PAIR = 16
 	},
 	{NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
 	 NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -229,6 +231,7 @@ static struct state const defaultstate = {
 	 FAILED_BOTH, FAILED_BOTH, FAILED_BOTH, FAILED_BOTH,
 	 FAILED_BOTH, FAILED_BOTH, {FAILED_BOTH, FAILED_BOTH},
 	 {FAILED_BOTH, FAILED_BOTH}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0},
+	 FAILED_BOTH,
 	},
 	0,
 
@@ -291,6 +294,7 @@ static struct state const defaultstate = {
 	NULL,	// epsilon_ones
 	NULL,	// walk_summary
 	NULL,	// universal_logdist
+	NULL,	// tinyfft_dft_pair_private
 /* *INDENT-ON* */
 };
 
@@ -308,9 +312,9 @@ static const char * const usage =
 "    -v  debuglevel     debug level (def: 0 -> no debug messages)\n"
 "    -A                 ask a human what to do, use obsolete interactive mode (def: batch mode)\n"
 "                       As batch mode is now default, the old -b flag was removed.\n"
-"    -t test1[,test2].. tests to invoke, 0-15 (def: 0 -> run all tests)\n"
+"    -t test1[,test2].. tests to invoke, 0-16 (0 -> all; default suite: 1-15)\n"
 "\n"
-"        0: Run all tests (1-15)\n"
+"        0: Run all tests (1-16)\n"
 "        1: Frequency                        2: Block Frequency\n"
 "        3: Cumulative Sums                  4: Runs\n"
 "        5: Longest Run of Ones              6: Rank\n"
@@ -318,7 +322,7 @@ static const char * const usage =
 "        9: Overlapping Template Matchings  10: Universal Statistical\n"
 "       11: Approximate Entropy             12: Random Excursions\n"
 "       13: Random Excursions Variant       14: Serial\n"
-"       15: Linear Complexity\n"
+"       15: Linear Complexity             16: DFT tinyfft paired (experimental)\n"
 "\n"
 "    -P num=value[,num=value]..     change parameter num to value (def: keep defaults)\n"
 "\n"
@@ -470,9 +474,7 @@ parse_args(struct state *state, int argc, char **argv)
 				 * Enable all tests if testnum is 0 (special case)
 				 */
 				if (testnum == 0) {
-					for (i = 1; i <= NUMOFTESTS; i++) {
-						state->testVector[i] = true;
-					}
+					state->testVector[0] = true;
 				} else if (testnum < 0 || testnum > NUMOFTESTS) {
 					usage_err(1, __func__, "-t test: %lu must be in the range [0-%d]", testnum,
 						  NUMOFTESTS);
@@ -762,12 +764,16 @@ parse_args(struct state *state, int argc, char **argv)
 	}
 
 	/*
-	 * If no -B and no -t test given, enable all tests
-	 *
-	 * Test 0 is an historical alias for all tests enabled.
+	 * If no -t test is given in batch mode, enable the historical suite (1-15).
+	 * Test 0 remains the explicit alias for all registered tests (1-16).
 	 */
-	if ((state->batchmode == true && state->testVectorFlag == false) || state->testVector[0] == true) {
-		// Under -b without and -t test, enable all tests
+	if (state->batchmode == true && state->testVectorFlag == false) {
+		/* Keep the historical default suite unchanged: tests 1..15. */
+		for (i = 1; i <= TEST_LINEARCOMPLEXITY; i++) {
+			state->testVector[i] = true;
+		}
+	} else if (state->testVector[0] == true) {
+		/* Explicit -t 0 means every registered test, including experimental 16. */
 		for (i = 1; i <= NUMOFTESTS; i++) {
 			state->testVector[i] = true;
 		}

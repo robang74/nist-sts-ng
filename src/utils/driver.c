@@ -59,6 +59,7 @@ struct driver {
 	void (*print) (struct state *state);			// Log iteration info into stats.txt, data*.txt, results.txt if -s
 	void (*metrics) (struct state *state);			// Uniformity and proportional analysis of a test
 	void (*destroy) (struct state *state);			// Final test cleanup and memory de-allocation
+	void (*finish) (struct state *state);			// Optional post-worker finalization (e.g. paired work)
 };
 
 static const struct driver testDriver[NUMOFTESTS + 1] = {
@@ -189,6 +190,14 @@ static const struct driver testDriver[NUMOFTESTS + 1] = {
 	 LinearComplexity_print,
 	 LinearComplexity_metrics,
 	 LinearComplexity_destroy,
+	 },
+	{			// TEST_DFT_TINYFFT_PAIR = 16, paired tinyfft DFT (experimental)
+	 TinyFFTDFTPair_init,
+	 TinyFFTDFTPair_iterate,
+	 TinyFFTDFTPair_print,
+	 TinyFFTDFTPair_metrics,
+	 TinyFFTDFTPair_destroy,
+	 TinyFFTDFTPair_finish,
 	 },
 };
 
@@ -444,6 +453,24 @@ iterate(struct thread_state *thread_state)
 	}
 
 	return;
+}
+
+
+/*
+ * finalize - complete any test work that must happen after all workers join
+ *
+ * This phase runs regardless of whether text result output (-s) is enabled.
+ */
+void
+finalize(struct state *state)
+{
+	int i;
+	if (state == NULL)
+		err(51, __func__, "state arg is NULL");
+	for (i = 1; i <= NUMOFTESTS; ++i) {
+		if (state->testVector[i] && testDriver[i].finish != NULL)
+			testDriver[i].finish(state);
+	}
 }
 
 
@@ -818,6 +845,13 @@ metrics(struct state *state)
 				errp(5, __func__, "error in writing to finalRept");
 			}
 			finishMetricTestsSentence(state->metric_results.dft, state);
+		}
+		if (state->testVector[TEST_DFT_TINYFFT_PAIR] == true) {
+			io_ret = fprintf(state->finalRept, "\n - The \"Discrete Fourier Transform (tinyfft paired)\" test ");
+			if (io_ret <= 0) {
+				errp(5, __func__, "error in writing to finalRept");
+			}
+			finishMetricTestsSentence(state->metric_results.tinyfft_dft_pair, state);
 		}
 
 		if (state->testVector[TEST_NON_OVERLAPPING] == true) {

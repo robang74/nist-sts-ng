@@ -38,16 +38,42 @@ homebrew_fftw=
 endif
 
 ifeq ($(homebrew_fftw),)
-LIBS= -L/usr/local/lib -lfftw3 -pthread -lm --static
+LIBS= -L/usr/local/lib -pthread -lm --static
 LOC_INC= -I /usr/include -I /usr/global/include -I /usr/local/include
 else
 LIBS= -L${homebrew_fftw}/lib -lfftw3 -pthread -lm --static
 LOC_INC= -I /usr/include -I ${homebrew_fftw}/include
 endif
 
+# tinyfft backend used by the optional paired-DFT test.
+# The portable scalar implementation is the default; AVX/FMA can be selected
+# explicitly with TINYFFT_IMPL=avx on a compatible CPU.
+#
+TFFT_DIR := tinyfft
+TINYFFT_IMPL ?= scalar
+
+ifeq ($(TINYFFT_IMPL),avx)
+TINYFFT_OBJ := $(TFFT_DIR)/tinyfft_avx.o
+TINYFFT_LIB_ROOT := $(TFFT_DIR)/libtinyfft_avx.a
+TINYFFT_CFLAGS := -I../tinyfft -DTINYFFT_USE_AVX
+TINYFFT_BUILD_FLAGS := -O3 -std=c99 -mavx -mfma
+else ifeq ($(TINYFFT_IMPL),scalar)
+TINYFFT_OBJ := $(TFFT_DIR)/tinyfft.o
+TINYFFT_LIB_ROOT := $(TFFT_DIR)/libtinyfft.a
+TINYFFT_CFLAGS := -I../tinyfft
+TINYFFT_BUILD_FLAGS := -O3 -std=c99
+else
+$(error TINYFFT_IMPL must be scalar or avx)
+endif
+
+# Paths are relative to the src/ working directory for the linker/compiler.
+TINYFFT_LIB := ../$(TINYFFT_LIB_ROOT)
+LIBS += $(TINYFFT_LIB) -lm
+LEGACY_LIBS := $(TINYFFT_LIB) -lm -pthread --static
+
 # make variables we pass down to override make variables set in the lower level makefile
 #
-PASSDOWN_VARS= LIBS='${LIBS}' homebrew_fftw='${homebrew_fftw}' LOC_INC='${LOC_INC}'
+PASSDOWN_VARS= LIBS='${LIBS}' LEGACY_LIBS='${LEGACY_LIBS}' homebrew_fftw='${homebrew_fftw}' LOC_INC='${LOC_INC}' TINYFFT_CFLAGS='${TINYFFT_CFLAGS}'
 
 SRC= src
 SRCMAKE= $(MAKE) -C ${SRC} -j ${NPRC}
@@ -72,10 +98,8 @@ debug_make:
 	@echo
 	@echo DEBUG: end of top level makefile debug
 
-legacy:
+legacy: tinyfft-lib
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
-
-TFFT_DIR := tinyfft
 
 $(TFFT_DIR)/tinyfft.o: $(TFFT_DIR)/tinyfft.c $(TFFT_DIR)/tinyfft.h
 	$(CC) -O3 -std=c99 -c -o $@ $<
@@ -89,28 +113,31 @@ $(TFFT_DIR)/tinyfft_avx.o: $(TFFT_DIR)/tinyfft_avx.c $(TFFT_DIR)/tinyfft_avx.h
 $(TFFT_DIR)/libtinyfft_avx.a: $(TFFT_DIR)/tinyfft_avx.o
 	$(AR) rcs $@ $<
 
+.PHONY: tinyfft tinyfft-lib
 tinyfft: $(TFFT_DIR)/libtinyfft_avx.a
+tinyfft-lib: $(TINYFFT_LIB_ROOT)
 
-sts:
+sts: tinyfft-lib
 	$(SRCMAKE) ../sts ${PASSDOWN_VARS}
 
-sts_legacy_fft: ${SRC}/sts_legacy_fft
+sts_legacy_fft: tinyfft-lib ${SRC}/sts_legacy_fft
 	$(SRCMAKE) ../sts_legacy_fft ${PASSDOWN_VARS}
 
-${SRC}/sts:
+${SRC}/sts: tinyfft-lib
 	$(SRCMAKE) all ${PASSDOWN_VARS}
 
-${SRC}/sts_legacy_fft:
+${SRC}/sts_legacy_fft: tinyfft-lib
 	$(SRCMAKE) sts_legacy_fft ${PASSDOWN_VARS}
 
 # utility rules
 #
 clean:
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
-	rm -f sts sts_legacy_fft
+	rm -f sts sts_legacy_fft $(TFFT_DIR)/*.o $(TFFT_DIR)/*.a
 
 clobber:
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
+	rm -f $(TFFT_DIR)/*.o $(TFFT_DIR)/*.a
 
 tags:
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
