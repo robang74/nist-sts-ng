@@ -157,7 +157,7 @@ tinyfft: ${TINYFFT_TARGETS}
 
 sts_tinyfft: ${TINYFFT_OBJ}
 	${RM} -f $@
-	${CC} ${CFLAGS} ${TINYFFT_OBJ} ${TINYFFT_LIBS} -o $@
+	${CC} ${CFLAGS} ${OPT} ${TINYFFT_OBJ} ${TINYFFT_LIBS} -o $@
 
 ../sts_tinyfft: sts_tinyfft
 	${MV} -f sts_tinyfft $@
