@@ -1,4 +1,8 @@
 /*
+ * (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+ */
+
+/*
  * testDriver
  *
  * For each test, we declare the functions that are needed by the
@@ -59,7 +63,9 @@ struct driver {
 	void (*print) (struct state *state);			// Log iteration info into stats.txt, data*.txt, results.txt if -s
 	void (*metrics) (struct state *state);			// Uniformity and proportional analysis of a test
 	void (*destroy) (struct state *state);			// Final test cleanup and memory de-allocation
+#ifdef _USE_TINY_FFT
 	void (*finish) (struct state *state);			// Optional post-worker finalization (e.g. paired work)
+#endif
 };
 
 static const struct driver testDriver[NUMOFTESTS + 1] = {
@@ -191,6 +197,7 @@ static const struct driver testDriver[NUMOFTESTS + 1] = {
 	 LinearComplexity_metrics,
 	 LinearComplexity_destroy,
 	 },
+#ifdef _USE_TINY_FFT
 	{			// TEST_DFT_TINYFFT_PAIR = 16, paired tinyfft DFT (experimental)
 	 TinyFFTDFTPair_init,
 	 TinyFFTDFTPair_iterate,
@@ -199,6 +206,7 @@ static const struct driver testDriver[NUMOFTESTS + 1] = {
 	 TinyFFTDFTPair_destroy,
 	 TinyFFTDFTPair_finish,
 	 },
+#endif /* _USE_TINY_FFT */
 };
 
 /*
@@ -456,6 +464,7 @@ iterate(struct thread_state *thread_state)
 }
 
 
+#ifdef _USE_TINY_FFT
 /*
  * finalize - complete any test work that must happen after all workers join
  *
@@ -473,6 +482,7 @@ finalize(struct state *state)
 	}
 }
 
+#endif /* _USE_TINY_FFT */
 
 /*
  * Print - print to results.txt, data*.txt, stats.txt for all iterations
@@ -846,6 +856,7 @@ metrics(struct state *state)
 			}
 			finishMetricTestsSentence(state->metric_results.dft, state);
 		}
+#ifdef _USE_TINY_FFT
 		if (state->testVector[TEST_DFT_TINYFFT_PAIR] == true) {
 			io_ret = fprintf(state->finalRept, "\n - The \"Discrete Fourier Transform (tinyfft paired)\" test ");
 			if (io_ret <= 0) {
@@ -853,6 +864,7 @@ metrics(struct state *state)
 			}
 			finishMetricTestsSentence(state->metric_results.tinyfft_dft_pair, state);
 		}
+#endif /* _USE_TINY_FFT */
 
 		if (state->testVector[TEST_NON_OVERLAPPING] == true) {
 			is_first = true;

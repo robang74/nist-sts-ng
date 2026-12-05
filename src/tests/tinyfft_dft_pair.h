@@ -5,6 +5,10 @@
 #ifndef STS_TINYFFT_DFT_PAIR_H
 #define STS_TINYFFT_DFT_PAIR_H
 
+#ifndef _USE_TINY_FFT
+#error "tinyfft DFT helper requires -D_USE_TINY_FFT"
+#endif
+
 #include <stddef.h>
 #include <stdint.h>
 

@@ -1,4 +1,8 @@
 /*
+ * (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+ */
+
+/*
  * This code has been heavily modified by the following people:
  *
  *      Landon Curt Noll
@@ -112,7 +116,11 @@
 #   define BITS_N_LONGINT		(BITS_N_BYTE * sizeof(long int))	// Number of bits in a long int
 #   define MAX_DATA_DIGITS		(21)					// Decimal digits in (2^64)-1
 
-#   define NUMOFTESTS			(16)		// MAX TESTS DEFINED - must match max enum test value below
+#ifdef _USE_TINY_FFT
+#   define NUMOFTESTS			(16)		// Test 16 is available in the dedicated tinyfft build.
+#else
+#   define NUMOFTESTS			(15)		// Standard and legacy builds provide tests 1 through 15.
+#endif
 #   define NUMOFGENERATORS		(10)		// MAX PRNGs
 
 #   define DEFAULT_BLOCK_FREQUENCY	(16384)		// -P 1=M, Block Frequency Test - block length
@@ -232,7 +240,9 @@ enum test {
 	TEST_RND_EXCURSION_VAR = 13,	// Random Excursions Variant test (randomExcursionsVariant.c)
 	TEST_SERIAL = 14,		// Serial test (serial.c)
 	TEST_LINEARCOMPLEXITY = 15,	// Linear Complexity test (linearComplexity.c)
+#ifdef _USE_TINY_FFT
 	TEST_DFT_TINYFFT_PAIR = 16,	// Paired DFT using tinyfft (experimental alternative to TEST_DFT)
+#endif
 	// IMPORTANT: The last enum test value must match the NUMOFTESTS defined above!!!
 };
 
@@ -340,7 +350,9 @@ struct metric_results {
 	long int non_overlapping[4];
 	long int random_excursions[4];
 	long int random_excursions_var[4];
+#ifdef _USE_TINY_FFT
 	test_metric_result tinyfft_dft_pair;	// TEST_DFT_TINYFFT_PAIR = 16
+#endif
 };
 
 /* Per-stream summaries reused by several statistical tests. */
@@ -509,7 +521,9 @@ struct state {
 	long int *epsilon_ones;		// Number of one bits, per worker
 	struct sts_walk_summary *walk_summary;	// +/-1 walk summary, per worker
 	double *universal_logdist;	// Shared log2(distance) table for TEST_UNIVERSAL
+#ifdef _USE_TINY_FFT
 	void *tinyfft_dft_pair_private;	// Private context owned by experimental test 16
+#endif
 };
 
 struct thread_state {
@@ -530,7 +544,9 @@ extern void iterate(struct thread_state *thread_state);
 extern void print(struct state *state);
 extern void metrics(struct state *state);
 extern void destroy(struct state *state);
+#ifdef _USE_TINY_FFT
 extern void finalize(struct state *state);	// Called once after all iteration workers have joined
+#endif
 
 extern void parse_args(struct state *state, int argc, char **argv);
 

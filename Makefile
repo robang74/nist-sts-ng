@@ -1,4 +1,5 @@
 #!/usr/bin/env make
+# (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
 #
 # sts - Stastical Test Suite
 
@@ -45,35 +46,32 @@ LIBS= -L${homebrew_fftw}/lib -pthread -lm --static
 LOC_INC= -I /usr/include -I ${homebrew_fftw}/include
 endif
 
-# tinyfft backend used by the optional paired-DFT test.
-# The portable scalar implementation is the default; AVX/FMA can be selected
-# explicitly with TINYFFT_IMPL=avx on a compatible CPU.
-#
-TFFT_DIR := tinyfft
-TINYFFT_IMPL ?= scalar
+# Legacy DFT implementation: this target does not require FFTW3 or tinyfft.
+LEGACY_LIBS = -lm -pthread --static
 
+# Variables passed to the normal (FFTW3) and legacy (internal DFT) builds.
+PASSDOWN_VARS = LIBS='${LIBS}' LEGACY_LIBS='${LEGACY_LIBS}' homebrew_fftw='${homebrew_fftw}' LOC_INC='${LOC_INC}'
+LEGACY_PASSDOWN = LIBS='' LEGACY_LIBS='${LEGACY_LIBS}' homebrew_fftw='' LOC_INC='${LOC_INC}'
+
+# tinyfft is built and linked only by the dedicated "tinyfft" target.
+TFFT_DIR := tinyfft
+TFFT_BUILD_DIR := build/tinyfft
+TINYFFT_IMPL ?= scalar
 ifeq ($(TINYFFT_IMPL),avx)
-TINYFFT_OBJ := $(TFFT_DIR)/tinyfft_avx.o
-TINYFFT_LIB_ROOT := $(TFFT_DIR)/libtinyfft_avx.a
+TINYFFT_OBJ := $(TFFT_BUILD_DIR)/tinyfft_avx.o
+TINYFFT_LIB_ROOT := $(TFFT_BUILD_DIR)/libtinyfft_avx.a
 TINYFFT_CFLAGS := -I../tinyfft -DTINYFFT_USE_AVX
 TINYFFT_BUILD_FLAGS := -O3 -std=c99 -mavx -mfma
 else ifeq ($(TINYFFT_IMPL),scalar)
-TINYFFT_OBJ := $(TFFT_DIR)/tinyfft.o
-TINYFFT_LIB_ROOT := $(TFFT_DIR)/libtinyfft.a
+TINYFFT_OBJ := $(TFFT_BUILD_DIR)/tinyfft.o
+TINYFFT_LIB_ROOT := $(TFFT_BUILD_DIR)/libtinyfft.a
 TINYFFT_CFLAGS := -I../tinyfft
 TINYFFT_BUILD_FLAGS := -O3 -std=c99
 else
 $(error TINYFFT_IMPL must be scalar or avx)
 endif
-
-# Paths are relative to the src/ working directory for the linker/compiler.
-TINYFFT_LIB := ../$(TINYFFT_LIB_ROOT)
-LIBS += $(TINYFFT_LIB) -lm
-LEGACY_LIBS := $(TINYFFT_LIB) -lm -pthread --static
-
-# make variables we pass down to override make variables set in the lower level makefile
-#
-PASSDOWN_VARS= LIBS='${LIBS}' LEGACY_LIBS='${LEGACY_LIBS}' homebrew_fftw='${homebrew_fftw}' LOC_INC='${LOC_INC}' TINYFFT_CFLAGS='${TINYFFT_CFLAGS}'
+TINYFFT_LIBS := ../$(TINYFFT_LIB_ROOT) -lm -pthread
+TINYFFT_PASSDOWN = LIBS='' LOC_INC='${LOC_INC}' TINYFFT_CFLAGS='${TINYFFT_CFLAGS}' TINYFFT_LIBS='${TINYFFT_LIBS}'
 
 SRC= src
 SRCMAKE= $(MAKE) -C ${SRC} -j ${NPRC}
@@ -98,45 +96,88 @@ debug_make:
 	@echo
 	@echo DEBUG: end of top level makefile debug
 
-legacy: tinyfft-lib
-	$(SRCMAKE) $@ ${PASSDOWN_VARS}
+legacy:
+	$(SRCMAKE) $@ ${LEGACY_PASSDOWN}
 
-$(TFFT_DIR)/tinyfft.o: $(TFFT_DIR)/tinyfft.c $(TFFT_DIR)/tinyfft.h
-	$(CC) -O3 -std=c99 -c -o $@ $<
+# A source archive from GitHub does not contain submodule objects. In a normal
+# clone use git submodule update; for a source ZIP use a shallow clone fallback.
+# The stamp is touched only after the subrepository is available.
+.PHONY: sync resync tinyfft tinyfft-lib valgrindeach_tinyfft
+.sync: .gitmodules
+	@set -e; \
+	if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then \
+		git submodule update --init --recursive --depth 32 --jobs $(NPRC); \
+	elif [ ! -f $(TFFT_DIR)/tinyfft.c ] || [ ! -f $(TFFT_DIR)/tinyfft.h ] || \
+	     [ ! -f $(TFFT_DIR)/tinyfft_avx.c ] || [ ! -f $(TFFT_DIR)/tinyfft_avx.h ]; then \
+		rm -rf $(TFFT_DIR); \
+		git clone --depth 1 --single-branch https://github.com/robang74/tinyfft.git $(TFFT_DIR); \
+	fi; \
+	for f in tinyfft.c tinyfft.h tinyfft_avx.c tinyfft_avx.h; do \
+		test -f $(TFFT_DIR)/$$f || { echo "missing tinyfft source: $(TFFT_DIR)/$$f" >&2; exit 1; }; \
+	done; \
+	touch $@
 
-$(TFFT_DIR)/libtinyfft.a: $(TFFT_DIR)/tinyfft.o
+# Force submodule synchronization after updating the superproject branch.
+sync:
+	@rm -f .sync
+	@$(MAKE) .sync
+
+resync: sync
+
+$(TFFT_BUILD_DIR):
+	mkdir -p $@
+
+$(TFFT_BUILD_DIR)/tinyfft.o: $(TFFT_DIR)/tinyfft.c $(TFFT_DIR)/tinyfft.h | $(TFFT_BUILD_DIR)
+	$(CC) $(TINYFFT_BUILD_FLAGS) -c -o $@ $<
+
+$(TFFT_BUILD_DIR)/libtinyfft.a: $(TFFT_BUILD_DIR)/tinyfft.o
 	$(AR) rcs $@ $<
 
-$(TFFT_DIR)/tinyfft_avx.o: $(TFFT_DIR)/tinyfft_avx.c $(TFFT_DIR)/tinyfft_avx.h
-	$(CC) -O3 -std=c99 -mavx -mfma -c -o $@ $<
+$(TFFT_BUILD_DIR)/tinyfft_avx.o: $(TFFT_DIR)/tinyfft_avx.c $(TFFT_DIR)/tinyfft_avx.h | $(TFFT_BUILD_DIR)
+	$(CC) $(TINYFFT_BUILD_FLAGS) -c -o $@ $<
 
-$(TFFT_DIR)/libtinyfft_avx.a: $(TFFT_DIR)/tinyfft_avx.o
+$(TFFT_BUILD_DIR)/libtinyfft_avx.a: $(TFFT_BUILD_DIR)/tinyfft_avx.o
 	$(AR) rcs $@ $<
 
-.PHONY: tinyfft tinyfft-lib
-tinyfft: $(TFFT_DIR)/libtinyfft_avx.a
-tinyfft-lib: $(TINYFFT_LIB_ROOT)
+# Recursive make is intentional: .sync must finish before Make parses the
+# tinyfft source prerequisites (the submodule may not exist in a source ZIP).
+tinyfft-lib: .sync
+	@test -f $(TFFT_DIR)/tinyfft.c -a -f $(TFFT_DIR)/tinyfft.h -a \
+		-f $(TFFT_DIR)/tinyfft_avx.c -a -f $(TFFT_DIR)/tinyfft_avx.h || { \
+		rm -f .sync; $(MAKE) .sync; \
+	}
+	$(MAKE) $(TINYFFT_LIB_ROOT)
 
-sts: tinyfft-lib
+tinyfft: tinyfft-lib
+	$(SRCMAKE) tinyfft ${TINYFFT_PASSDOWN}
+
+valgrindeach_tinyfft: tinyfft
+	$(SRCMAKE) valgrindeach_tinyfft ${TINYFFT_PASSDOWN}
+
+sts:
 	$(SRCMAKE) ../sts ${PASSDOWN_VARS}
 
-sts_legacy_fft: tinyfft-lib ${SRC}/sts_legacy_fft
-	$(SRCMAKE) ../sts_legacy_fft ${PASSDOWN_VARS}
+sts_legacy_fft:
+	$(SRCMAKE) ../sts_legacy_fft ${LEGACY_PASSDOWN}
 
-${SRC}/sts: tinyfft-lib
+${SRC}/sts:
 	$(SRCMAKE) all ${PASSDOWN_VARS}
 
-${SRC}/sts_legacy_fft: tinyfft-lib
-	$(SRCMAKE) sts_legacy_fft ${PASSDOWN_VARS}
+${SRC}/sts_legacy_fft:
+	$(SRCMAKE) sts_legacy_fft ${LEGACY_PASSDOWN}
 
 # utility rules
 #
 clean:
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
-	rm -f sts sts_legacy_fft $(TFFT_DIR)/*.o $(TFFT_DIR)/*.a
+	rm -f sts sts_legacy_fft sts_tinyfft
+	rm -rf $(TFFT_BUILD_DIR)
+	rm -f $(TFFT_DIR)/*.o $(TFFT_DIR)/*.a
 
 clobber:
 	$(SRCMAKE) $@ ${PASSDOWN_VARS}
+	rm -f sts_tinyfft
+	rm -rf $(TFFT_BUILD_DIR)
 	rm -f $(TFFT_DIR)/*.o $(TFFT_DIR)/*.a
 
 tags:

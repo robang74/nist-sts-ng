@@ -1,4 +1,8 @@
 /*
+ * (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+ */
+
+/*
  * Title : The NIST Statistical Test Suite
  *
  * Date : December 1999
@@ -341,7 +345,9 @@ main(int argc, char *argv[])
 	 */
 	if (run_state.runMode != MODE_ASSESS_ONLY) {
 		invokeTestSuite(&run_state);
+#ifdef _USE_TINY_FFT
 		finalize(&run_state);	// Flush deferred test work, even without -s
+#endif
 
 		/*
 		 * Print p-values and stats of each test in separate files (if needed)

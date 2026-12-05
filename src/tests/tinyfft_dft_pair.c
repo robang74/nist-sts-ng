@@ -4,6 +4,10 @@
 
 #define _POSIX_C_SOURCE 200112L
 
+#ifndef _USE_TINY_FFT
+#error "Test 16 requires -D_USE_TINY_FFT"
+#endif
+
 #include "tinyfft_dft_pair.h"
 
 #include <complex.h>

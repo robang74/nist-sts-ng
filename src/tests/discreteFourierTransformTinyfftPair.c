@@ -8,6 +8,10 @@
  * statistical test. Test 7 remains unchanged and is the reference path.
  ****************************************************************************/
 
+#ifndef _USE_TINY_FFT
+#error "Test 16 requires -D_USE_TINY_FFT"
+#endif
+
 #include <errno.h>
 #include <limits.h>
 #include <math.h>
@@ -43,6 +47,7 @@ struct tinyfft_dft_pair_context {
     struct tinyfft_dft_pair_workspace **workspaces;
     BitSequence *pending_bits;
     BitSequence **stash_bits;
+    BitSequence **buffers;       /* Owns backing allocations; role pointers may swap. */
     long int pending_iteration;
     bool pending;
     pthread_mutex_t pending_mutex;
@@ -115,18 +120,14 @@ TinyFFTDFTPair_release_context(struct tinyfft_dft_pair_context *ctx)
         for (i = 0; i < ctx->worker_count; ++i)
             tinyfft_dft_pair_workspace_destroy(ctx->workspaces[i]);
     }
-    if (ctx->first_bits != NULL) {
-        for (i = 0; i < ctx->worker_count; ++i)
-            free(ctx->first_bits[i]);
+    if (ctx->buffers != NULL) {
+        for (i = 0; i < 1 + 2 * ctx->worker_count; ++i)
+            free(ctx->buffers[i]);
     }
+    free(ctx->buffers);
     free(ctx->first_bits);
-    if (ctx->stash_bits != NULL) {
-        for (i = 0; i < ctx->worker_count; ++i)
-            free(ctx->stash_bits[i]);
-    }
     free(ctx->stash_bits);
     free(ctx->workspaces);
-    free(ctx->pending_bits);
     tinyfft_dft_pair_plan_destroy(ctx->plan);
     if (ctx->pending_mutex_initialized)
         pthread_mutex_destroy(&ctx->pending_mutex);
@@ -217,20 +218,29 @@ TinyFFTDFTPair_init(struct state *state)
         errp(70, __func__, "cannot initialize tinyfft plan for n=%zu", n);
     }
 
-    ctx->pending_bits = malloc(n);
+    if ((size_t)ctx->worker_count > (SIZE_MAX / sizeof(*ctx->buffers) - 1) / 2) {
+        TinyFFTDFTPair_release_context(ctx);
+        err(70, __func__, "worker count overflows tinyfft buffer pool size");
+    }
+    ctx->buffers = calloc(1 + 2 * (size_t)ctx->worker_count, sizeof(*ctx->buffers));
     ctx->workspaces = calloc((size_t)ctx->worker_count, sizeof(*ctx->workspaces));
     ctx->first_bits = calloc((size_t)ctx->worker_count, sizeof(*ctx->first_bits));
     ctx->stash_bits = calloc((size_t)ctx->worker_count, sizeof(*ctx->stash_bits));
-    if (ctx->pending_bits == NULL || ctx->workspaces == NULL ||
+    if (ctx->buffers == NULL || ctx->workspaces == NULL ||
         ctx->first_bits == NULL || ctx->stash_bits == NULL) {
         TinyFFTDFTPair_release_context(ctx);
         errp(70, __func__, "cannot allocate tinyfft pairing buffers");
     }
 
+    ctx->pending_bits = ctx->buffers[0] = malloc(n);
+    if (ctx->pending_bits == NULL) {
+        TinyFFTDFTPair_release_context(ctx);
+        errp(70, __func__, "cannot allocate tinyfft pending buffer");
+    }
     for (tid = 0; tid < ctx->worker_count; ++tid) {
+        ctx->first_bits[tid] = ctx->buffers[1 + tid] = malloc(n);
+        ctx->stash_bits[tid] = ctx->buffers[1 + ctx->worker_count + tid] = malloc(n);
         ctx->workspaces[tid] = tinyfft_dft_pair_workspace_create(ctx->plan);
-        ctx->first_bits[tid] = malloc(n);
-        ctx->stash_bits[tid] = malloc(n);
         if (ctx->workspaces[tid] == NULL || ctx->first_bits[tid] == NULL ||
             ctx->stash_bits[tid] == NULL) {
             TinyFFTDFTPair_release_context(ctx);

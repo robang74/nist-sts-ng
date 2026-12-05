@@ -1,3 +1,7 @@
+/*
+ * (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+ */
+
 /*****************************************************************************
      S T A T I S T I C A L  T E S T  F U N C T I O N  P R O T O T Y P E S
  *****************************************************************************/
@@ -124,6 +128,7 @@ extern void LinearComplexity_destroy(struct state *state);
 extern void Serial_destroy(struct state *state);
 
 
+#ifdef _USE_TINY_FFT
 /* Test 16: paired real-input DFT through tinyfft. */
 extern void TinyFFTDFTPair_init(struct state *state);
 extern void TinyFFTDFTPair_iterate(struct thread_state *thread_state);
@@ -131,4 +136,5 @@ extern void TinyFFTDFTPair_print(struct state *state);
 extern void TinyFFTDFTPair_metrics(struct state *state);
 extern void TinyFFTDFTPair_destroy(struct state *state);
 extern void TinyFFTDFTPair_finish(struct state *state);
+#endif /* _USE_TINY_FFT */
 #endif				/* STAT_FNCS_H */

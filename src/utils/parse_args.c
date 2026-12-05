@@ -1,3 +1,7 @@
+/*
+ * (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+ */
+
 // parse_args.c
 // Parse command line arguments for batch automation of sts.c
 
@@ -162,7 +166,9 @@ static struct state const defaultstate = {
 	 "RandomExcursionsVariant",	// TEST_RND_EXCURSION_VAR = 13, Random Excursions Variant test (randomExcursionsVariant.c)
 	 "Serial",			// TEST_SERIAL = 14, Serial test (serial.c)
 	 "LinearComplexity",		// TEST_LINEARCOMPLEXITY = 15, Linear Complexity test (linearComplexity.c)
+#ifdef _USE_TINY_FFT
 	 "DFT-tinyfft-pair",		// TEST_DFT_TINYFFT_PAIR = 16, paired tinyfft DFT (experimental)
+#endif
 	},
 	{NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
 	 NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -186,7 +192,9 @@ static struct state const defaultstate = {
 	 NUMBER_OF_STATES_RND_EXCURSION_VAR,	// TEST_RND_EXCURSION_VAR = 13
 	 2,					// TEST_SERIAL = 14
 	 1,					// TEST_LINEARCOMPLEXITY = 15
+#ifdef _USE_TINY_FFT
 	 1,					// TEST_DFT_TINYFFT_PAIR = 16
+#endif
 	},
 	{NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
 	 NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
@@ -231,7 +239,9 @@ static struct state const defaultstate = {
 	 FAILED_BOTH, FAILED_BOTH, FAILED_BOTH, FAILED_BOTH,
 	 FAILED_BOTH, FAILED_BOTH, {FAILED_BOTH, FAILED_BOTH},
 	 {FAILED_BOTH, FAILED_BOTH}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0},
+#ifdef _USE_TINY_FFT
 	 FAILED_BOTH,
+#endif
 	},
 	0,
 
@@ -294,7 +304,9 @@ static struct state const defaultstate = {
 	NULL,	// epsilon_ones
 	NULL,	// walk_summary
 	NULL,	// universal_logdist
+#ifdef _USE_TINY_FFT
 	NULL,	// tinyfft_dft_pair_private
+#endif
 /* *INDENT-ON* */
 };
 
@@ -312,9 +324,15 @@ static const char * const usage =
 "    -v  debuglevel     debug level (def: 0 -> no debug messages)\n"
 "    -A                 ask a human what to do, use obsolete interactive mode (def: batch mode)\n"
 "                       As batch mode is now default, the old -b flag was removed.\n"
+#ifdef _USE_TINY_FFT
 "    -t test1[,test2].. tests to invoke, 0-16 (0 -> all; default suite: 1-15)\n"
 "\n"
 "        0: Run all tests (1-16)\n"
+#else
+"    -t test1[,test2].. tests to invoke, 0-15 (0 -> all)\n"
+"\n"
+"        0: Run all tests (1-15)\n"
+#endif
 "        1: Frequency                        2: Block Frequency\n"
 "        3: Cumulative Sums                  4: Runs\n"
 "        5: Longest Run of Ones              6: Rank\n"
@@ -322,7 +340,11 @@ static const char * const usage =
 "        9: Overlapping Template Matchings  10: Universal Statistical\n"
 "       11: Approximate Entropy             12: Random Excursions\n"
 "       13: Random Excursions Variant       14: Serial\n"
-"       15: Linear Complexity             16: DFT tinyfft paired (experimental)\n"
+#ifdef _USE_TINY_FFT
+"       15: Linear Complexity                16: DFT tinyfft paired (experimental)\n"
+#else
+"       15: Linear Complexity\n"
+#endif
 "\n"
 "    -P num=value[,num=value]..     change parameter num to value (def: keep defaults)\n"
 "\n"

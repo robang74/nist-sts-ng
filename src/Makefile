@@ -1,4 +1,5 @@
 #!/usr/bin/make
+# (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
 #
 # sts - statistical test suite
 #
@@ -69,7 +70,6 @@ DESTBINDIR= /usr/local/bin
 CSRC= sts.c tests/frequency.c tests/blockFrequency.c \
 	tests/cusum.c tests/runs.c tests/longestRunOfOnes.c \
 	tests/serial.c tests/rank.c tests/discreteFourierTransform.c \
-	tests/discreteFourierTransformTinyfftPair.c tests/tinyfft_dft_pair.c \
 	tests/nonOverlappingTemplateMatchings.c \
 	tests/overlappingTemplateMatchings.c tests/universal.c \
 	tests/approximateEntropy.c tests/randomExcursions.c \
@@ -81,7 +81,7 @@ CSRC= sts.c tests/frequency.c tests/blockFrequency.c \
 HSRC= utils/cephes.h utils/config.h utils/defs.h \
 	utils/dfft.h utils/externs.h \
 	utils/matrix.h utils/stat_fncs.h utils/utilities.h utils/debug.h \
-	utils/dyn_alloc.h utils/packed.h tests/tinyfft_dft_pair.h
+	utils/dyn_alloc.h utils/packed.h
 
 SRCS= ${CSRC} ${HSRC}
 
@@ -94,7 +94,6 @@ LEGACY_ONLY_OBJ= utils/dyn_alloc_legacy.o utils/packed_legacy.o \
       tests/overlappingTemplateMatchings_legacy.o tests/universal_legacy.o \
       tests/approximateEntropy_legacy.o tests/randomExcursions_legacy.o \
       tests/randomExcursionsVariant_legacy.o tests/linearComplexity_legacy.o \
-      tests/discreteFourierTransformTinyfftPair_legacy.o tests/tinyfft_dft_pair_legacy.o \
       utils/cephes_legacy.o utils/matrix_legacy.o \
       utils/utilities_legacy.o \
       utils/parse_args_legacy.o utils/debug_legacy.o utils/driver_legacy.o
@@ -107,7 +106,6 @@ MODERN_ONLY_OBJ= utils/dyn_alloc.o utils/packed.o \
       tests/overlappingTemplateMatchings.o tests/universal.o \
       tests/approximateEntropy.o tests/randomExcursions.o \
       tests/randomExcursionsVariant.o tests/linearComplexity.o \
-      tests/discreteFourierTransformTinyfftPair.o tests/tinyfft_dft_pair.o \
       utils/cephes.o utils/matrix.o \
       utils/utilities.o \
       utils/parse_args.o utils/debug.o utils/driver.o
@@ -115,6 +113,13 @@ MODERN_ONLY_OBJ= utils/dyn_alloc.o utils/packed.o \
 OBJ_LEGACY= ${LEGACY_ONLY_OBJ}
 
 OBJ= ${MODERN_ONLY_OBJ}
+
+# Dedicated tinyfft build. Every translation unit is compiled into a distinct
+# object with LEGACY_FFT and _USE_TINY_FFT, preventing mixed struct/enum ABIs.
+TINYFFT_CSRC= ${CSRC} tests/discreteFourierTransformTinyfftPair.c tests/tinyfft_dft_pair.c
+TINYFFT_HSRC= ${HSRC} tests/tinyfft_dft_pair.h ../tinyfft/tinyfft.h ../tinyfft/tinyfft_avx.h
+TINYFFT_OBJ= $(patsubst %.c,%_tinyfft.o,${TINYFFT_CSRC})
+TINYFFT_TARGETS= sts_tinyfft ../sts_tinyfft
 
 # Code that is mentioned in source comments that is not strictly part of the
 # sts code base.  And while only mkapertemplate has a rule to compile itself
@@ -147,6 +152,15 @@ debug_make:
 	@echo DEBUG: end of src makefile debug
 
 legacy: ${LEGACY_TARGETS}
+
+tinyfft: ${TINYFFT_TARGETS}
+
+sts_tinyfft: ${TINYFFT_OBJ}
+	${RM} -f $@
+	${CC} ${CFLAGS} ${TINYFFT_OBJ} ${TINYFFT_LIBS} -o $@
+
+../sts_tinyfft: sts_tinyfft
+	${MV} -f sts_tinyfft $@
 
 sts: ${OBJ}
 	${RM} -f $@
@@ -221,24 +235,8 @@ tests/rank_legacy.o: tests/rank.c
 tests/discreteFourierTransform.o: tests/discreteFourierTransform.c
 	${CC} -c -o $@ ${CFLAGS} tests/discreteFourierTransform.c
 
-tests/discreteFourierTransformTinyfftPair.o tests/tinyfft_dft_pair.o: tests/tinyfft_dft_pair.h
-tests/discreteFourierTransformTinyfftPair.o tests/tinyfft_dft_pair.o: ../tinyfft/tinyfft.h ../tinyfft/tinyfft_avx.h
-tests/discreteFourierTransformTinyfftPair_legacy.o tests/tinyfft_dft_pair_legacy.o: tests/tinyfft_dft_pair.h
-tests/discreteFourierTransformTinyfftPair_legacy.o tests/tinyfft_dft_pair_legacy.o: ../tinyfft/tinyfft.h ../tinyfft/tinyfft_avx.h
 tests/discreteFourierTransform_legacy.o: tests/discreteFourierTransform.c
 	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT tests/discreteFourierTransform.c
-
-tests/discreteFourierTransformTinyfftPair.o: tests/discreteFourierTransformTinyfftPair.c
-	${CC} -c -o $@ ${CFLAGS} ${TINYFFT_CFLAGS} $<
-
-tests/tinyfft_dft_pair.o: tests/tinyfft_dft_pair.c
-	${CC} -c -o $@ ${CFLAGS} ${TINYFFT_CFLAGS} $<
-
-tests/discreteFourierTransformTinyfftPair_legacy.o: tests/discreteFourierTransformTinyfftPair.c
-	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT ${TINYFFT_CFLAGS} $<
-
-tests/tinyfft_dft_pair_legacy.o: tests/tinyfft_dft_pair.c
-	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT ${TINYFFT_CFLAGS} $<
 
 tests/nonOverlappingTemplateMatchings.o: tests/nonOverlappingTemplateMatchings.c
 	${CC} -c -o $@ ${CFLAGS} tests/nonOverlappingTemplateMatchings.c
@@ -330,14 +328,19 @@ utils/driver_legacy.o: utils/driver.c
 mkapertemplate: ../tools/mkapertemplate.c utils/debug.o
 	${CC} -o $@ ${CFLAGS} -I . ../tools/mkapertemplate.c utils/debug.o
 
+# Separate tinyfft objects: all sources (including the existing tests) use
+# the internal DFT for Test 7 and the optional Test 16 declarations/layout.
+%_tinyfft.o: %.c ${TINYFFT_HSRC}
+	${CC} -c -o $@ ${CFLAGS} -DLEGACY_FFT -D_USE_TINY_FFT ${TINYFFT_CFLAGS} $<
+
 # utility rules
 #
 clean:
-	${RM} -f ${OBJ} ${LEGACY_ONLY_OBJ}
+	${RM} -f ${OBJ} ${LEGACY_ONLY_OBJ} ${TINYFFT_OBJ}
 	${FIND} . \( -name '*.rej' -o -name '*.orig' \) -delete
 
 clobber: clean
-	@for i in ${TARGETS} ${LEGACY_TARGETS} tags Makefile.bak mkapertemplate; do \
+	@for i in ${TARGETS} ${LEGACY_TARGETS} ${TINYFFT_TARGETS} tags Makefile.bak mkapertemplate; do \
 	    if [[ -e "$$i" ]]; then \
 		echo ${RM} -f "$$i"; \
 		${RM} -f "$$i"; \
@@ -353,6 +356,12 @@ clobber: clean
 	    if [[ -e "eachrun_$$i" ]]; then \
 		echo ${RM} -rf "eachrun_$$i"; \
 		${RM} -rf "eachrun_$$i"; \
+	    fi; \
+	done
+	@for i in $$(seq -w 01 16); do \
+	    if [[ -e "eachrun_tinyfft_$$i" ]]; then \
+		echo ${RM} -rf "eachrun_tinyfft_$$i"; \
+		${RM} -rf "eachrun_tinyfft_$$i"; \
 	    fi; \
 	done
 	@for i in ${SRCS}; do \
@@ -397,16 +406,29 @@ valgrind: sts
 		${TEE} valrun/valgrind.out
 
 valgrindeach: sts
-	@for i in $$(seq -w 01 16); do \
+	@for i in $$(seq -w 01 15); do \
 	    if [[ -e "eachrun_$$i" ]]; then \
 		echo ${RM} -rf "eachrun_$$i"; \
 		${RM} -rf "eachrun_$$i"; \
 	    fi; \
 	done
-	for i in $$(seq -w 01 16); do \
+	for i in $$(seq -w 01 15); do \
 	    ${MKDIR} -p "eachrun_$$i"; \
 	    ${VALGRIND} ${VALGRIND_OPTIONS} ./sts -b -t "$$i" -i 20 -g 4 -I 1 -w "eachrun_$$i" -v 3 1000000 2>&1 | \
 		    ${TEE} eachrun_$$i/valgrind.out; \
+	done
+
+valgrindeach_tinyfft: ../sts_tinyfft
+	@for i in $$(seq -w 01 16); do \
+	    if [[ -e "eachrun_tinyfft_$$i" ]]; then \
+		echo ${RM} -rf "eachrun_tinyfft_$$i"; \
+		${RM} -rf "eachrun_tinyfft_$$i"; \
+	    fi; \
+	done
+	for i in $$(seq -w 01 16); do \
+	    ${MKDIR} -p "eachrun_tinyfft_$$i"; \
+	    ${VALGRIND} ${VALGRIND_OPTIONS} ../sts_tinyfft -b -t "$$i" -i 20 -g 4 -I 1 -w "eachrun_tinyfft_$$i" -v 3 1000000 2>&1 | \
+		    ${TEE} eachrun_tinyfft_$$i/valgrind.out; \
 	done
 
 minivalgrind: sts

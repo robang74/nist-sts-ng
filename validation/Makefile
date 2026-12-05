@@ -1,6 +1,8 @@
+# (c) 2026, Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv2
+
 CC ?= cc
 CFLAGS ?= -O2 -Wall -Wextra -Werror -pedantic -std=c99
-CPPFLAGS += -I.. -Istubs
+CPPFLAGS += -D_USE_TINY_FFT -I.. -Istubs
 LDLIBS += -lm
 
 .PHONY: all check clean

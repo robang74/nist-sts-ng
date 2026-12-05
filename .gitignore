@@ -41,3 +41,12 @@ freq.txt
 *RMME*
 # obsolte tools
 private-tools
+
+.sync
+
+sts_tinyfft
+
+/build/tinyfft/
+
+# dedicated tinyfft valgrind runs
+eachrun_tinyfft_*
