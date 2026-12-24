@@ -17,11 +17,11 @@ permissions:
   contents: read
 
 jobs:
-  build-x86_64:
+  prepare:
+    name: Read STS version
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
-    name: Build static x86_64 on Alpine
-    runs-on: ubuntu-24.04
 
     steps:
       - name: Check out source
@@ -37,31 +37,59 @@ jobs:
             sed -nE 's/^[[:space:]]*const char \*const version[[:space:]]*=[[:space:]]*"([^"]+)";.*/\1/p' src/sts.c
           )
 
-          if [[ ${#versions[@]} -ne 1 ]]; then
-            echo "Expected exactly one STS version definition in src/sts.c" >&2
+          if [[ ${#versions[@]} -ne 1 || -z "${versions[0]}" ]]; then
+            echo "Expected exactly one non-empty STS version definition in src/sts.c" >&2
             exit 1
           fi
 
           version="${versions[0]}"
-          if [[ -z "$version" ]]; then
-            echo "The STS version in src/sts.c is empty" >&2
-            exit 1
-          fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Building STS version: $version"
 
-      - name: Build in Alpine 3.24
+  build:
+    name: Build static ${{ matrix.arch }} on Alpine
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            docker_platform: linux/amd64
+            alpine_arch: x86_64
+            elf_machine: Advanced Micro Devices X86-64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            docker_platform: linux/arm64
+            alpine_arch: aarch64
+            elf_machine: AArch64
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Build in native Alpine 3.24
         env:
-          STS_VERSION: ${{ steps.version.outputs.version }}
+          STS_VERSION: ${{ needs.prepare.outputs.version }}
+          BUILD_ARCH: ${{ matrix.arch }}
+          DOCKER_PLATFORM: ${{ matrix.docker_platform }}
+          ALPINE_ARCH: ${{ matrix.alpine_arch }}
+          ELF_MACHINE: ${{ matrix.elf_machine }}
         run: |
           set -euo pipefail
 
-          docker run --rm --platform linux/amd64 \
+          docker run --rm --platform "$DOCKER_PLATFORM" \
             -e STS_VERSION="$STS_VERSION" \
+            -e BUILD_ARCH="$BUILD_ARCH" \
+            -e ALPINE_ARCH="$ALPINE_ARCH" \
+            -e ELF_MACHINE="$ELF_MACHINE" \
             -v "$GITHUB_WORKSPACE:/work" \
             -w /work \
             alpine:3.24 sh -euxc '
-              apk add --no-cache build-base bash coreutils file fftw-dev fftw-static
+              apk add --no-cache build-base bash binutils coreutils file gzip fftw-dev fftw-static
+
+              test "$(apk --print-arch)" = "$ALPINE_ARCH"
 
               # Build only the static target; do not allow a dynamic fallback.
               make clobber
@@ -69,12 +97,11 @@ jobs:
 
               test -x sts
               file_output="$(file -L sts)"
-              printf "%s\n" "$file_output"
+              printf "%s\\n" "$file_output"
 
-              # Check x86_64 and reject dynamic executables, including PIEs
-              # that have no static-library dependencies but still use an interpreter.
               readelf -h sts | grep -Eq "Class:[[:space:]]+ELF64"
-              readelf -h sts | grep -Eq "Machine:[[:space:]]+Advanced Micro Devices X86-64"
+              elf_machine="$(readelf -h sts | sed -n "s/^[[:space:]]*Machine:[[:space:]]*//p")"
+              test "$elf_machine" = "$ELF_MACHINE"
 
               if readelf -l sts | grep -q INTERP; then
                 echo "ERROR: sts requests a dynamic ELF interpreter" >&2
@@ -86,7 +113,7 @@ jobs:
                 exit 1
               fi
 
-              artifact="sts-static-x86_64-${STS_VERSION}.gz"
+              artifact="sts-static-${BUILD_ARCH}-${STS_VERSION}.gz"
               gzip -9 -n -c sts > "$artifact"
               gzip -t "$artifact"
               ls -lh sts "$artifact"
@@ -95,8 +122,8 @@ jobs:
       - name: Upload binary artifact
         uses: actions/upload-artifact@v7
         with:
-          name: sts-static-x86_64-${{ steps.version.outputs.version }}.gz
-          path: sts-static-x86_64-${{ steps.version.outputs.version }}.gz
+          name: sts-static-${{ matrix.arch }}-${{ needs.prepare.outputs.version }}.gz
+          path: sts-static-${{ matrix.arch }}-${{ needs.prepare.outputs.version }}.gz
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
@@ -104,7 +131,9 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     if: github.event_name == 'workflow_dispatch' && inputs.publish_release
-    needs: build-x86_64
+    needs:
+      - prepare
+      - build
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -116,17 +145,23 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
-      - name: Download static binary artifact
+      - name: Download amd64 binary artifact
         uses: actions/download-artifact@v8
         with:
-          name: sts-static-x86_64-${{ needs.build-x86_64.outputs.version }}.gz
+          name: sts-static-amd64-${{ needs.prepare.outputs.version }}.gz
+          path: release-assets
+
+      - name: Download arm64 binary artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: sts-static-arm64-${{ needs.prepare.outputs.version }}.gz
           path: release-assets
 
       - name: Generate release tag from HEAD
         id: release-meta
         shell: bash
         env:
-          VERSION: ${{ needs.build-x86_64.outputs.version }}
+          VERSION: ${{ needs.prepare.outputs.version }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
@@ -138,8 +173,10 @@ jobs:
             exit 1
           fi
 
-          asset="sts-static-x86_64-${VERSION}.gz"
-          test -s "release-assets/$asset"
+          amd64_asset="sts-static-amd64-${VERSION}.gz"
+          arm64_asset="sts-static-arm64-${VERSION}.gz"
+          test -s "release-assets/$amd64_asset"
+          test -s "release-assets/$arm64_asset"
 
           if [[ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]]; then
             echo "Checked-out commit does not match workflow HEAD" >&2
@@ -161,7 +198,6 @@ jobs:
           fi
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "asset=$asset" >> "$GITHUB_OUTPUT"
           echo "Creating release for STS $VERSION at $HEAD_SHA (tag: $tag)"
 
       - name: Publish GitHub Release
@@ -169,13 +205,16 @@ jobs:
         with:
           tag_name: ${{ steps.release-meta.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: STS ${{ needs.build-x86_64.outputs.version }} (${{ steps.release-meta.outputs.tag }})
+          name: STS ${{ needs.prepare.outputs.version }} (${{ steps.release-meta.outputs.tag }})
           body: |
-            Static x86_64 build of STS version ${{ needs.build-x86_64.outputs.version }}.
+            Static amd64 and arm64 builds of STS version ${{ needs.prepare.outputs.version }}.
 
             Source commit: ${{ github.sha }}
             Tag: ${{ steps.release-meta.outputs.tag }}
-            Build environment: Alpine Linux 3.24 (x86_64)
-          files: release-assets/${{ steps.release-meta.outputs.asset }}
+
+            Build environment: Alpine Linux 3.24 (native amd64 and arm64 runners).
+          files: |
+            release-assets/sts-static-amd64-${{ needs.prepare.outputs.version }}.gz
+            release-assets/sts-static-arm64-${{ needs.prepare.outputs.version }}.gz
           fail_on_unmatched_files: true
           token: ${{ secrets.GITHUB_TOKEN }}
