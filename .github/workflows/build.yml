@@ -1,0 +1,181 @@
+#
+# (c) 2026,	Roberto A. Foglietta <roberto.foglietta@gmail.com>, GPLv3
+#
+
+name: build-static
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Create a GitHub Release
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-x86_64:
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    name: Build static x86_64 on Alpine
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Extract STS version from source
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t versions < <(
+            sed -nE 's/^[[:space:]]*const char \*const version[[:space:]]*=[[:space:]]*"([^"]+)";.*/\1/p' src/sts.c
+          )
+
+          if [[ ${#versions[@]} -ne 1 ]]; then
+            echo "Expected exactly one STS version definition in src/sts.c" >&2
+            exit 1
+          fi
+
+          version="${versions[0]}"
+          if [[ -z "$version" ]]; then
+            echo "The STS version in src/sts.c is empty" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building STS version: $version"
+
+      - name: Build in Alpine 3.24
+        env:
+          STS_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          docker run --rm --platform linux/amd64 \
+            -e STS_VERSION="$STS_VERSION" \
+            -v "$GITHUB_WORKSPACE:/work" \
+            -w /work \
+            alpine:3.24 sh -euxc '
+              apk add --no-cache build-base bash coreutils file fftw-dev fftw-static
+
+              # Build only the static target; do not allow a dynamic fallback.
+              make clobber
+              make sts-static
+
+              test -x sts
+              file_output="$(file -L sts)"
+              printf "%s\n" "$file_output"
+
+              # Check x86_64 and reject dynamic executables, including PIEs
+              # that have no static-library dependencies but still use an interpreter.
+              readelf -h sts | grep -Eq "Class:[[:space:]]+ELF64"
+              readelf -h sts | grep -Eq "Machine:[[:space:]]+Advanced Micro Devices X86-64"
+
+              if readelf -l sts | grep -q INTERP; then
+                echo "ERROR: sts requests a dynamic ELF interpreter" >&2
+                exit 1
+              fi
+
+              if readelf -d sts 2>/dev/null | grep -q "(NEEDED)"; then
+                echo "ERROR: sts has dynamic shared-library dependencies" >&2
+                exit 1
+              fi
+
+              artifact="sts-static-x86_64-${STS_VERSION}.gz"
+              gzip -9 -n -c sts > "$artifact"
+              gzip -t "$artifact"
+              ls -lh sts "$artifact"
+            '
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: sts-static-x86_64-${{ steps.version.outputs.version }}.gz
+          path: sts-static-x86_64-${{ steps.version.outputs.version }}.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  publish-release:
+    name: Publish GitHub Release
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+    needs: build-x86_64
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out the exact source commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Download static binary artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: sts-static-x86_64-${{ needs.build-x86_64.outputs.version }}.gz
+          path: release-assets
+
+      - name: Generate release tag from HEAD
+        id: release-meta
+        shell: bash
+        env:
+          VERSION: ${{ needs.build-x86_64.outputs.version }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          # Keep the tag exactly seven hexadecimal characters.
+          tag="${HEAD_SHA:0:7}"
+          if [[ ! "$tag" =~ ^[0-9a-fA-F]{7}$ ]]; then
+            echo "Invalid commit SHA: $HEAD_SHA" >&2
+            exit 1
+          fi
+
+          asset="sts-static-x86_64-${VERSION}.gz"
+          test -s "release-assets/$asset"
+
+          if [[ "$(git rev-parse HEAD)" != "$HEAD_SHA" ]]; then
+            echo "Checked-out commit does not match workflow HEAD" >&2
+            exit 1
+          fi
+
+          # Reuse the tag only when it already identifies this exact commit.
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            tagged_commit="$(git rev-parse "$tag^{commit}")"
+            if [[ "$tagged_commit" != "$HEAD_SHA" ]]; then
+              echo "Tag $tag already exists but points to $tagged_commit, not $HEAD_SHA" >&2
+              exit 1
+            fi
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$tag" "$HEAD_SHA" -m "STS $VERSION ($HEAD_SHA)"
+            git push origin "refs/tags/$tag"
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "Creating release for STS $VERSION at $HEAD_SHA (tag: $tag)"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.release-meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: STS ${{ needs.build-x86_64.outputs.version }} (${{ steps.release-meta.outputs.tag }})
+          body: |
+            Static x86_64 build of STS version ${{ needs.build-x86_64.outputs.version }}.
+
+            Source commit: ${{ github.sha }}
+            Tag: ${{ steps.release-meta.outputs.tag }}
+            Build environment: Alpine Linux 3.24 (x86_64)
+          files: release-assets/${{ steps.release-meta.outputs.asset }}
+          fail_on_unmatched_files: true
+          token: ${{ secrets.GITHUB_TOKEN }}
